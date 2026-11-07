@@ -4,6 +4,14 @@ Interactive training simulator of a gas-engine power plant: 8 gensets × 20 MW, 
 
 Open `index.html` in a browser. No server and no build step. Works on PC, tablet (iPad) and phone.
 
+## Version 2
+
+- Control dock is always visible: right column on PC and iPad, bottom bar on phone (tap ▴ to expand).
+- Control room screen: window to the engine hall (8 animated gensets) and 8 generator control panels with gauges, lamps and E-stop, plus a station panel.
+- Sound (Web Audio, no files): engine hum, start air, breakers, alarm horn until ACK, trip siren, button clicks. Mute, volume and per-category switches.
+- Genset overview: analog gauges and 10-minute trends. Animated flow in pipes.
+- Last 5 events always visible under the work area.
+
 ## Screens
 
 - **Overview**: 35 kV single-line diagram, bus tie and feeder breakers, plant power control (Auto dispatch), output trend, genset cards.

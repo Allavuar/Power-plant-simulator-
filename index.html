@@ -9,11 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* Layout: ISA-101-style operator console. Grey canvas, colour is reserved for
-   process media (gas, oil, HT/LT water, exhaust, air) and for state (run / alarm). */
+/* Layout: one-screen operator console. Work area on the left scrolls by itself;
+   the control dock (right on PC/iPad, bottom on phone) never scrolls away.
+   ISA-101 style: grey canvas, colour only for process media and state. */
 :root{
   --bg:#d5d9db; --panel:#e6e9ea; --panel2:#f0f2f2; --ink:#1b2227; --muted:#56626b; --line:#8a959c;
-  --val:#f8f9f9; --accent:#285d8c; --hdr:#262c31; --hdrfg:#e8edf0; --hdrmut:#9aa7b0;
+  --val:#f8f9f9; --accent:#285d8c; --hdr:#262c31; --hdrfg:#e8edf0; --hdrmut:#9aa7b0; --hdrln:#3b444b;
   --gas:#a07f0c; --oil:#7b4a22; --ht:#b84a24; --lt:#2a66a3; --exh:#76674b; --air:#4c8ba6;
   --ok:#2c7a4b; --okbg:#cfe4d6; --warn:#b67c00; --warnbg:#f3e3bd; --alm:#c42626; --almbg:#f6d3d0; --ack:#1f5dab;
   --f-ui:"Barlow Semi Condensed",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -21,73 +22,116 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#181c20; --panel:#21272c; --panel2:#2a3137; --ink:#dde3e7; --muted:#93a0aa; --line:#56636d;
-  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4;
+  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4; --hdrln:#2a3238;
   --gas:#d6b03c; --oil:#b8814c; --ht:#e2774f; --lt:#5f9ddb; --exh:#b49a68; --air:#7bbbd4;
   --ok:#4bb072; --okbg:#1f3a2a; --warn:#e3aa2f; --warnbg:#3d311a; --alm:#f05a55; --almbg:#45201f; --ack:#6ea7ff;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#181c20; --panel:#21272c; --panel2:#2a3137; --ink:#dde3e7; --muted:#93a0aa; --line:#56636d;
-  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4;
+  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4; --hdrln:#2a3238;
   --gas:#d6b03c; --oil:#b8814c; --ht:#e2774f; --lt:#5f9ddb; --exh:#b49a68; --air:#7bbbd4;
   --ok:#4bb072; --okbg:#1f3a2a; --warn:#e3aa2f; --warnbg:#3d311a; --alm:#f05a55; --almbg:#45201f; --ack:#6ea7ff;
   color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font:15px/1.35 var(--f-ui)}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--hdr)}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.35 var(--f-ui);overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.num,output,.v{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.num,output{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.shell{display:flex;flex-direction:column;height:100%}
 
 /* header */
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--hdr);color:var(--hdrfg)}
-.top-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding-block:10px 8px}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand b{font:700 19px/1 var(--f-ui);letter-spacing:.04em}
-.brand span{display:block;font-size:12.5px;color:var(--hdrmut);letter-spacing:.03em;margin-top:3px}
-.kpis{display:flex;flex-wrap:wrap;gap:4px 18px}
+.top{flex:none;background:var(--hdr);color:var(--hdrfg)}
+.top-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding-block:8px 6px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font:700 18px/1 var(--f-ui);letter-spacing:.04em}
+.brand span{display:block;font-size:12px;color:var(--hdrmut);margin-top:3px}
+.kpis{display:flex;flex-wrap:wrap;gap:2px 18px}
 .kpi{display:flex;flex-direction:column}
-.kpi label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--hdrmut)}
-.kpi output{font-size:18px;font-weight:500}
-.kpi u{text-decoration:none;font-size:12px;color:var(--hdrmut);margin-left:3px}
-.chips{display:flex;gap:4px;flex-wrap:wrap}
-.chip{border:1px solid #47515a;background:#2f363c;color:var(--hdrfg);border-radius:3px;min-width:42px;height:30px;padding:0 6px;font:600 13px var(--f-ui);display:flex;align-items:center;gap:5px;cursor:pointer}
-.chip i{width:9px;height:9px;border-radius:50%;background:#5c666e;flex:none}
-.chip.s-run i{background:#47b06f}.chip.s-trans i{background:#e0a72c}.chip.s-shd i{background:#ef5350}
-.chip.sel{border-color:var(--hdrfg)}
-.chip.blink{animation:blink 1s steps(2,start) infinite;border-color:#ef5350}
-@keyframes blink{50%{background:#5a2422}}
-.clock{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
-.clock output{font-size:14px;color:var(--hdrfg)}
-.seg{display:flex;border:1px solid #47515a;border-radius:3px;overflow:hidden}
-.seg button{background:#2f363c;border:0;color:var(--hdrfg);height:30px;min-width:40px;padding:0 8px;cursor:pointer;font:600 13px var(--f-ui)}
-.seg button+button{border-left:1px solid #47515a}
-.seg button[aria-pressed="true"]{background:var(--hdrfg);color:var(--hdr)}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-top:1px solid #353d44}
+.kpi label{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--hdrmut)}
+.kpi output{font-size:17px;font-weight:500}
+.kpi u{text-decoration:none;font-size:11.5px;color:var(--hdrmut);margin-left:3px}
+.hright{display:flex;align-items:center;gap:12px;margin-left:auto}
+.hright output{font-size:13.5px}
+.almpill{font:600 13px var(--f-num);padding:4px 9px;border-radius:2px;border:1px solid var(--hdrln);color:var(--hdrmut);background:none;cursor:pointer}
+.almpill.un{background:#b3201d;border-color:#ff6b62;color:#fff;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{50%{opacity:.55}}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--hdrln)}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{background:none;border:0;color:var(--hdrmut);font:600 14.5px var(--f-ui);letter-spacing:.04em;text-transform:uppercase;padding:9px 12px 8px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button{background:none;border:0;color:var(--hdrmut);font:600 14px var(--f-ui);letter-spacing:.05em;text-transform:uppercase;padding:8px 12px 7px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 .tabs button[aria-current="page"]{color:var(--hdrfg);border-bottom-color:var(--hdrfg)}
-.almbar{display:flex;align-items:center;gap:10px;min-height:34px;padding-block:4px;background:var(--panel2);color:var(--ink);border-bottom:1px solid var(--line);font-size:14px}
-.almbar.un{background:var(--almbg)}
-.almbar .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.almbar .t b{font-family:var(--f-num);font-weight:500;margin-right:8px}
-.almbar.un .t{color:var(--alm);font-weight:600}
-.almbar .cnt{font-family:var(--f-num);font-size:13px;color:var(--muted);white-space:nowrap}
 
-/* page */
-main{padding-block:14px 40px}
+/* app grid */
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px}
+.work{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.scroll{overflow:auto;padding-block:14px 20px;-webkit-overflow-scrolling:touch;min-height:0}
+.ticker{border-top:1px solid var(--line);background:var(--panel2);padding-block:4px;font-size:13px;display:grid;gap:1px}
+.tk{display:grid;grid-template-columns:auto 52px minmax(0,1fr);gap:10px;white-space:nowrap}
+.tk span:last-child{overflow:hidden;text-overflow:ellipsis}
+.tk .tm{font-family:var(--f-num);font-size:12px;color:var(--muted)}
+.tk .tg{font-family:var(--f-num);font-size:12px}
+.tk.e-un{color:var(--alm);font-weight:600}.tk.e-ak{color:var(--ack)}.tk.e-evt span:last-child{color:var(--ok)}.tk.e-clr{color:var(--muted)}
+
+/* dock */
+.dock{min-height:0;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right,0px)) 16px 14px;display:flex;flex-direction:column;gap:12px}
+.dk{display:flex;flex-direction:column;gap:7px}
+.dk+.dk{border-top:1px solid var(--line);padding-top:10px}
+.dk h2{font:700 12.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.dk-quick{display:none}
+.gpick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.gpick button{height:36px;border:1px solid var(--line);background:var(--panel2);border-radius:3px;font:600 13px var(--f-ui);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.gpick button i{width:16px;height:4px;border-radius:2px;background:var(--line)}
+.gpick button.s-run i{background:var(--ok)}.gpick button.s-trans i{background:var(--warn)}.gpick button.s-shd i{background:var(--alm)}
+.gpick button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gstat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gstat b{font:700 26px/1 var(--f-ui);letter-spacing:.03em}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.trio div{background:var(--val);border:1px solid var(--line);padding:3px 6px;display:flex;flex-direction:column;min-width:0}
+.trio label{font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.trio output{font-size:15px;white-space:nowrap}
+.btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.btns2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.btn{font:600 14px var(--f-ui);letter-spacing:.03em;min-height:42px;padding:0 10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:3px;cursor:pointer;touch-action:manipulation}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.es{background:var(--alm);border-color:var(--alm);color:#fff}
+.btn.armed{outline:3px solid var(--warn);outline-offset:1px}
+.btn.sm{min-height:34px;font-size:13.5px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.slider{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center}
+.slider label{font-size:13px;color:var(--muted)}
+.slider output{font-size:13.5px}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent);height:28px;margin:0}
+.slider input:disabled{opacity:.4}
+.dkalm{font-size:13.5px;padding:6px 8px;background:var(--panel2);border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere}
+.dkalm.un{background:var(--almbg);border-color:var(--alm);color:var(--alm);font-weight:600}
+.dkalm small{display:block;font:12px var(--f-num);color:var(--muted);font-weight:400}
+.seg{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.seg button{flex:1;background:var(--panel2);border:0;height:34px;cursor:pointer;font:600 13px var(--f-ui)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.sndrow{display:flex;gap:8px;align-items:center}
+.sndrow input{flex:1;accent-color:var(--accent)}
+details.sc summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.sccats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-top:6px;font-size:13.5px}
+.sccats label{display:flex;gap:6px;align-items:center}
+
+/* page parts */
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .span-all{grid-column:1/-1}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;min-width:0}
 .ph{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:8px}
 h2,h3{margin:0;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
-h2{font-size:15px}h3{font-size:13.5px;color:var(--muted);margin:10px 0 6px}
+h2{font-size:15px}h3{font-size:13px;color:var(--muted);margin:10px 0 6px}
 h3:first-child{margin-top:0}
-.hint{font-size:13.5px;color:var(--muted);max-width:68ch}
+.hint{font-size:13.5px;color:var(--muted);max-width:70ch}
 .svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 svg.mimic{display:block;width:100%;min-width:660px;height:auto}
-svg text{fill:var(--ink);font-family:var(--f-ui)}
-svg .lbl{fill:var(--muted);font-size:13px;font-weight:500}
+svg.mimic text,.gauges svg text,.trend text{fill:var(--ink);font-family:var(--f-ui)}
+svg text.lbl{fill:var(--muted);font-size:13px;font-weight:500}
 svg .ttl{font-size:14px;font-weight:700;letter-spacing:.05em}
 svg .val{font-family:var(--f-num);font-size:13px}
 svg .vbox{fill:var(--val);stroke:var(--line);stroke-width:1}
@@ -108,6 +152,8 @@ svg .clk{cursor:pointer}
 svg .clk:hover rect,svg .clk:hover circle{stroke:var(--accent)}
 svg .pipe{fill:none;stroke-width:4;stroke-linejoin:round}
 svg .pipe.off{stroke:var(--line)!important;stroke-dasharray:6 5;stroke-width:3}
+svg .pipe.flow{stroke-dasharray:16 6;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-22}}
 svg .gas{stroke:var(--gas)} svg .oil{stroke:var(--oil)} svg .htw{stroke:var(--ht)} svg .ltw{stroke:var(--lt)}
 svg .exg{stroke:var(--exh)} svg .air{stroke:var(--air)}
 svg .vlv{fill:var(--panel2);stroke:var(--ink);stroke-width:1.6}
@@ -121,49 +167,29 @@ svg .fan.on .blade{fill:var(--ok)}
 svg .fan.fail circle{stroke:var(--alm);stroke-width:3}
 svg .fan.fail .blade{fill:var(--alm)}
 svg .fan .rot{transform-box:fill-box;transform-origin:center}
-svg .fan.on .rot{animation:spin 1.4s linear infinite}
+svg .fan.on .rot{animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 svg .st-alm{fill:var(--alm)!important}
-@media (prefers-reduced-motion:reduce){svg .fan.on .rot,.chip.blink{animation:none}}
-
-/* controls */
-.btn{font:600 14px var(--f-ui);letter-spacing:.03em;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:3px;cursor:pointer;touch-action:manipulation}
-.btn:hover{border-color:var(--ink)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
-.btn.es{background:var(--alm);border-color:var(--alm);color:#fff}
-.btn.armed{outline:3px solid var(--warn);outline-offset:1px}
-.btn.sm{min-height:34px;padding:0 10px;font-size:13.5px}
-.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.subnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
-.subnav .btn{min-height:36px}
-.gsel{display:flex;flex-wrap:wrap;gap:4px}
-.gsel .btn{min-width:44px;padding:0 8px}
-.ghead{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:10px}
-.ghead .big{font:700 24px var(--f-ui);letter-spacing:.04em}
-.pill{display:inline-block;font:600 12.5px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:2px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
-.pill.s-run{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
-.pill.s-trans{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
-.pill.s-shd{background:var(--almbg);border-color:var(--alm);color:var(--alm)}
-.slider{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:8px 0}
-.slider label{font-size:13.5px;color:var(--muted)}
-.slider output{font-size:14px}
-.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent);height:30px}
-
-/* overview cards */
-.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr))}
-.card{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px}
-.card.s-shd{border-color:var(--alm)}
-.cardh{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.lnk{background:none;border:0;padding:0;font:700 18px var(--f-ui);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-dl.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:13.5px}
-dl.kv dt{color:var(--muted)}
-dl.kv dd{margin:0;text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums}
-.trend{width:100%;height:auto;display:block}
-.trend .tl{fill:none;stroke:var(--accent);stroke-width:2}
-.trend .ts{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
-.trend .gr{stroke:var(--line);stroke-width:.5}
+/* themed gauges */
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.gauges figure{margin:0;text-align:center}
+.gauges svg{width:100%;max-width:190px;height:auto}
+.gauges figcaption{font-size:12.5px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+svg .gface{fill:var(--val);stroke:var(--line);stroke-width:1.5}
+svg .gtick{stroke:var(--ink);stroke-width:1.4}
+svg .gtxt{fill:var(--muted);font-family:var(--f-num)}
+svg .gunit{fill:var(--muted)}
+svg .gred{stroke:var(--alm)}
+svg .gneedle{stroke:var(--alm);stroke-linecap:round}
+svg .ghub{fill:var(--ink)}
+svg .gval{font-family:var(--f-num);font-size:15px;fill:var(--ink)}
+.trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.trends figure{margin:0}
+.trends figcaption{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between}
+.trends svg{width:100%;height:auto;display:block;background:var(--val);border:1px solid var(--line)}
+.trends .gr{stroke:var(--line);stroke-width:.5}
+.trends polyline{fill:none;stroke-width:1.8}
+.trends text{fill:var(--muted);font:9px var(--f-num)}
 
 /* control page */
 .conds{list-style:none;margin:0;padding:0;display:grid;gap:5px}
@@ -172,9 +198,9 @@ dl.kv dd{margin:0;text-align:right;font-family:var(--f-num);font-variant-numeric
 .conds li.ok::before{background:var(--ok);border-color:var(--ok)}
 .conds li.bad::before{background:var(--alm);border-color:var(--alm)}
 .conds li small{color:var(--muted);margin-left:auto;font-size:12px}
-.seq{list-style:none;margin:0;padding:0 0 0 4px;display:grid;gap:3px;counter-reset:s}
-.seq li{position:relative;padding:5px 8px 5px 26px;border-left:2px solid var(--line);font-size:14px;color:var(--muted)}
-.seq li::before{content:"";position:absolute;left:-7px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line)}
+.seq{list-style:none;margin:0;padding:0 0 0 4px;display:grid;gap:2px}
+.seq li{position:relative;padding:4px 8px 4px 24px;border-left:2px solid var(--line);font-size:14px;color:var(--muted)}
+.seq li::before{content:"";position:absolute;left:-7px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line)}
 .seq li.cur{color:var(--ink);font-weight:700;background:var(--panel2)}
 .seq li.cur::before{background:var(--ok);border-color:var(--ok)}
 .seq li.cur.shd::before{background:var(--alm);border-color:var(--alm)}
@@ -182,21 +208,32 @@ dl.kv dd{margin:0;text-align:right;font-family:var(--f-num);font-variant-numeric
 .meas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
 .meas div{display:flex;flex-direction:column;border-bottom:1px solid var(--line);padding-bottom:3px;min-width:0}
 .meas label{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-.meas b{font:500 17px var(--f-num);font-variant-numeric:tabular-nums}
+.meas b{font:500 16px var(--f-num);font-variant-numeric:tabular-nums}
 .meas b u{text-decoration:none;font:400 12px var(--f-ui);color:var(--muted);margin-left:4px}
-.pbar{position:relative;height:16px;background:var(--val);border:1px solid var(--line);margin:10px 0 2px}
-.pbar i{position:absolute;inset:0 auto 0 0;background:var(--ok);width:0}
-.pbar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn);left:100%}
-.pbar-l{display:flex;justify-content:space-between;font:12px var(--f-num);color:var(--muted)}
 .box2{border:1px dashed var(--line);padding:8px 10px;margin-top:10px;font-size:14px}
-.box2 dl{margin:4px 0 0}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:13.5px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font:600 12px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:2px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.pill.s-run{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.pill.s-trans{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
+.pill.s-shd{background:var(--almbg);border-color:var(--alm);color:var(--alm)}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.cards{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.card[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:-1px}
+.card .cardh{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 17px var(--f-ui)}
+.trend{width:100%;height:auto;display:block}
+.trend .tl{fill:none;stroke:var(--accent);stroke-width:2}
+.trend .ts{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1;fill:none}
+.trend .gr{stroke:var(--line);stroke-width:.5}
 
 /* cylinders */
-.cchart{position:relative;height:260px;margin:8px 0 4px 44px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cchart{position:relative;height:250px;margin:8px 0 4px 44px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
 .cchart .bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:3%;padding:0 6px}
 .cchart .grp{flex:1;display:flex;align-items:flex-end;gap:5%;height:100%}
-.cchart .bar{flex:1;height:100%;display:flex;align-items:flex-end;position:relative}
-.cchart .bar i{display:block;width:100%;background:var(--accent);opacity:.85;min-height:1px}
+.cchart .bar{flex:1;height:100%;display:flex;align-items:flex-end}
+.cchart .bar i{display:block;width:100%;background:var(--accent);opacity:.85;min-height:1px;transition:height .3s}
 .cchart .bar i.w{background:var(--warn);opacity:1}
 .cchart .bar i.a{background:var(--alm);opacity:1}
 .cchart .ax{position:absolute;left:-44px;width:40px;text-align:right;font:11.5px var(--f-num);color:var(--muted);transform:translateY(50%)}
@@ -217,7 +254,7 @@ table.ct td.w{color:var(--warn);font-weight:600}
 /* events */
 .evtool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .evlist{display:grid;font-size:14px;border-top:1px solid var(--line)}
-.ev{display:grid;grid-template-columns:minmax(0,190px) 64px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:5px 4px;border-bottom:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:minmax(0,190px) 60px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:5px 4px;border-bottom:1px solid var(--line)}
 .ev .tm{font-family:var(--f-num);font-size:12.5px;color:var(--muted)}
 .ev .tg{font-family:var(--f-num);font-size:12.5px}
 .ev .tx{min-width:0;overflow-wrap:anywhere}
@@ -226,8 +263,6 @@ table.ct td.w{color:var(--warn);font-weight:600}
 .ev.e-ak .tx,.ev.e-ak .tg{color:var(--ack)}
 .ev.e-clr .tx{color:var(--muted)}
 .ev .btn{min-height:28px;padding:0 8px;font-size:12px}
-@media (max-width:620px){.ev{grid-template-columns:auto minmax(0,1fr) auto}.ev .tm{grid-column:1/-1}}
-@media (max-width:700px){.top{position:static}.chips{width:100%;flex-wrap:nowrap}.chip{flex:1;min-width:0;padding:0 4px;justify-content:center}.clock{margin-left:0}.top-in{gap:8px 16px}}
 
 /* instructor */
 .frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -236,50 +271,149 @@ table.ct td.w{color:var(--warn);font-weight:600}
 select.inp{min-height:38px;border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:0 8px;font-family:var(--f-num)}
 ol.scn{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px;max-width:70ch}
 ol.scn b{font-weight:600}
-.foot{margin-top:18px;font-size:12.5px;color:var(--muted);max-width:80ch}
+.foot{margin-top:16px;font-size:12.5px;color:var(--muted);max-width:80ch}
+
+/* control room scene: one deliberate industrial look in both themes */
+.hallwrap{overflow-x:auto;border:1px solid var(--line);border-radius:3px;background:#2b3237}
+svg.hall{display:block;width:100%;min-width:760px;height:auto}
+.hall text{font-family:var(--f-ui)}
+.hall .hg,.hall .cab{cursor:pointer}
+.hall .hsel{display:none}
+.hall .hg.sel .hsel{display:inline}
+.hall .cab.sel>rect:first-child{stroke:#e8b923;stroke-width:4}
+.hall .beacon{fill:#4a5155;stroke:#20262a}
+.hall .hg.run .beacon{fill:#46e283}
+.hall .hg.trans .beacon{fill:#ffb52e}
+.hall .hg.shd .beacon{fill:#ff4a3d;animation:lb .6s steps(2,start) infinite}
+.hall .hg.run .vb{animation:vib .09s linear infinite alternate}
+@keyframes vib{from{transform:translate(0,0)}to{transform:translate(.8px,-.6px)}}
+.hall .puff{fill:#eef2f4;opacity:0;display:none}
+.hall .hg.run .puff{display:inline;animation:puff 2.4s linear infinite}
+.hall .smoke{fill:#7f898e;opacity:0;display:none}
+.hall .hg.crank .smoke{display:inline;animation:puff 1.1s linear infinite}
+@keyframes puff{0%{transform:translate(0,0);opacity:0}15%{opacity:.6}100%{transform:translate(7px,-36px);opacity:0}}
+.hall .glow{opacity:0;transition:opacity .6s}
+.hall .hg.run .glow{opacity:.55}
+.hall .lamp{fill:#3d4341;stroke:#151a1c;stroke-width:1.5}
+.hall .lamp.g.on{fill:#46e283}
+.hall .lamp.r.on{fill:#ff4a3d}
+.hall .lamp.a.on{fill:#ffb52e}
+.hall .lamp.w.on{fill:#f4f6f0}
+.hall .lamp.bl{animation:lb .8s steps(2,start) infinite}
+@keyframes lb{50%{opacity:.25}}
+.hall .gface{fill:#f3f1ea;stroke:#5d6569;stroke-width:2}
+.hall .gtick{stroke:#1b1f22}
+.hall .gtxt{fill:#2b3134}
+.hall .gunit{fill:#4b5357}
+.hall .gred{stroke:#d22a20}
+.hall .gneedle{stroke:#c3201a}
+.hall .ghub{fill:#1b1f22}
+.hall .estop{cursor:pointer}
+.hall .estop.armed circle:last-child{stroke:#ffd34d;stroke-width:3}
+.hall .lcd{fill:#0c1210}
+.hall .lcdt{fill:#69f095;font-family:var(--f-num);font-size:13px}
+
+@media (prefers-reduced-motion:reduce){
+  .hall .hg.run .vb,.hall .puff,.hall .smoke,.hall .lamp.bl,.hall .hg.shd .beacon,svg .fan.on .rot,svg .pipe.flow,.almpill.un{animation:none}
+}
+
+/* phone: dock moves to the bottom, collapsed to one row */
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .dock{border-left:0;border-top:2px solid var(--ink);max-height:72px;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));overflow:hidden;gap:10px}
+  .dock.open{max-height:72vh;overflow:auto}
+  .dk-quick{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto;gap:5px;align-items:center}
+  .dk-quick .btn{min-height:44px;padding:0 9px}
+  .dk-quick .qn{display:flex;flex-direction:column;line-height:1.05;min-width:0}
+  .dk-quick .qn b{font:700 18px var(--f-ui)}
+  .dk-quick .qn span{font:12px var(--f-num);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-full{display:none}
+  .dock.open .dk-full{display:flex}
+  .kpi.opt,.brand span,.ticker .tk:nth-child(n+3){display:none}
+  .ev{grid-template-columns:auto minmax(0,1fr) auto}.ev .tm{grid-column:1/-1}
+}
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
 
 
+<div class="shell">
 <header class="top">
   <div class="wrap top-in">
     <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 22h4l3-10 4 14 3-9 2 5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 22h4l3-10 4 14 3-9 2 5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <div><b>GPP-160</b><span>Operator trainer · 8 × 20 MW · 35 kV</span></div>
     </div>
     <div class="kpis">
       <div class="kpi"><label>Plant P</label><div><output id="hP">0.0</output><u>MW</u></div></div>
-      <div class="kpi"><label>Plant Q</label><div><output id="hQ">0.0</output><u>MVAr</u></div></div>
-      <div class="kpi"><label>Export</label><div><output id="hE">0.0</output><u>MW</u></div></div>
+      <div class="kpi opt"><label>Plant Q</label><div><output id="hQ">0.0</output><u>MVAr</u></div></div>
+      <div class="kpi opt"><label>Export</label><div><output id="hE">0.0</output><u>MW</u></div></div>
       <div class="kpi"><label>Grid f</label><div><output id="hF">50.00</output><u>Hz</u></div></div>
-      <div class="kpi"><label>Ambient</label><div><output id="hA">9.7</output><u>°C</u></div></div>
+      <div class="kpi opt"><label>Ambient</label><div><output id="hA">9.7</output><u>°C</u></div></div>
     </div>
-    <div class="chips" id="chips" aria-label="Genset status"></div>
-    <div class="clock">
+    <div class="hright">
+      <button type="button" class="almpill" id="hAlm" data-view="events">ALM 0</button>
       <output id="hClock">--</output>
-      <div class="seg" role="group" aria-label="Simulation speed">
-        <button type="button" id="spd0" data-cmd="pause" aria-label="Pause">II</button>
-        <button type="button" id="spd1" data-spd="1">×1</button>
-        <button type="button" id="spd10" data-spd="10">×10</button>
-        <button type="button" id="spd60" data-spd="60">×60</button>
-      </div>
     </div>
   </div>
   <nav class="wrap tabs" aria-label="Screens">
-    <button type="button" data-view="overview">Overview</button>
+    <button type="button" data-view="hall">Control room</button>
+    <button type="button" data-view="sld">Single-line</button>
     <button type="button" data-view="genset">Genset</button>
     <button type="button" data-view="events">Event log</button>
     <button type="button" data-view="instr">Instructor</button>
   </nav>
-  <div class="wrap almbar" id="almbar">
-    <div class="t" id="almTxt">No active alarms</div>
-    <span class="cnt" id="almCnt"></span>
-    <button type="button" class="btn sm" data-cmd="ackall">ACK all</button>
-  </div>
 </header>
-<main class="wrap" id="view"></main>
+
+<div class="app">
+  <div class="work">
+    <main class="scroll wrap" id="view"></main>
+    <div class="ticker wrap" id="ticker" aria-live="polite"></div>
+  </div>
+
+  <aside class="dock" id="dock" aria-label="Control panel">
+    <div class="dk-quick">
+      <button type="button" class="btn" data-cmd="prev" aria-label="Previous genset">‹</button>
+      <button type="button" class="qn" data-cmd="next" aria-label="Next genset" style="background:none;border:0;padding:0;text-align:left;cursor:pointer"><b id="q_name">G1</b><span id="q_st"></span></button>
+      <button type="button" class="btn go" data-cmd="start">Start</button>
+      <button type="button" class="btn" data-cmd="stop">Stop</button>
+      <button type="button" class="btn es" id="b_esq" data-arm="es">E-stop</button>
+      <button type="button" class="btn" id="b_dock" data-cmd="dock" aria-expanded="false" aria-label="More controls">▴</button>
+    </div>
+    <div class="dk dk-full">
+      <h2>Genset</h2>
+      <div class="gpick" role="group" aria-label="Select genset" id="gpick"></div>
+      <div class="gstat"><b id="dg_name">G1</b><span class="pill" id="dg_st"></span><span class="hint" id="dg_mode"></span></div>
+      <div class="trio"><div><label>Power</label><output id="dg_p"></output></div><div><label>Speed</label><output id="dg_rpm"></output></div><div><label>HT out</label><output id="dg_ht"></output></div></div>
+      <div class="btns"><button type="button" class="btn go" data-cmd="start">Start</button><button type="button" class="btn" data-cmd="stop">Stop</button><button type="button" class="btn" data-cmd="reset">Reset</button><button type="button" class="btn es" id="b_es" data-arm="es">E-stop</button></div>
+      <div class="btns2" role="group" aria-label="Load control mode"><button type="button" class="btn sm" id="md_a" data-cmd="auto">Auto (plant)</button><button type="button" class="btn sm" id="md_m" data-cmd="manual">Manual</button></div>
+      <div class="slider"><label for="in_pset">P set-point (Manual)</label><output id="psetv"></output><input type="range" id="in_pset" min="1000" max="20000" step="100"></div>
+      <div class="slider"><label for="in_qset">Q set-point</label><output id="qsetv"></output><input type="range" id="in_qset" min="-6000" max="10000" step="100"></div>
+    </div>
+    <div class="dk dk-full">
+      <h2>Plant</h2>
+      <div class="slider"><label for="plantSet">Plant P set-point · Auto</label><output id="psv"></output><input type="range" id="plantSet" min="0" max="160" step="1"></div>
+      <dl class="kv"><dt>On load / available</dt><dd id="dp_av"></dd></dl>
+      <button type="button" class="btn es sm" id="b_plantes" data-arm="plantes">Plant E-stop</button>
+    </div>
+    <div class="dk dk-full">
+      <h2>Alarms</h2>
+      <div class="dkalm" id="dk_alm">No active alarms</div>
+      <div class="btns2"><button type="button" class="btn sm" data-cmd="ackall">ACK all</button><button type="button" class="btn sm" data-view="events">Event log</button></div>
+    </div>
+    <div class="dk dk-full">
+      <h2>Simulation &amp; sound</h2>
+      <div class="seg" role="group" aria-label="Simulation speed">
+        <button type="button" id="spd0" data-cmd="pause">Pause</button><button type="button" id="spd1" data-spd="1">×1</button><button type="button" id="spd10" data-spd="10">×10</button><button type="button" id="spd60" data-spd="60">×60</button>
+      </div>
+      <div class="sndrow"><button type="button" class="btn sm" id="snd_m" data-cmd="mute">Sound on</button><input type="range" id="in_vol" min="0" max="100" step="1" value="60" aria-label="Volume"></div>
+      <details class="sc"><summary>Sound categories</summary><div class="sccats" id="sccats"></div></details>
+      <p class="hint" id="snd_hint">Звук включится после первого нажатия на экран.</p>
+    </div>
+  </aside>
+</div>
+</div>
 
 <script>
 "use strict";
@@ -304,7 +438,7 @@ function mkGen(i){
     off:CYL.map(()=>rnd(-7,7)),poff:CYL.map(()=>rnd(-4,4)),ioff:CYL.map(()=>rnd(-3,5)),
     u:0,freq:0,I:0,wind:[30,30,30],brgD:30,brgND:28,hrs:200+i*17.3,mwh:3300+i*61,
     vps:{ph:0,p:0,res:'—'},vpsFail:false,misT:0,derate:1,knDer:false,noRef:false,why:'',
-    f:{knock:-1,misfire:-1,sov:false,filter:false,fan:false,comm:false},al:{}};
+    f:{knock:-1,misfire:-1,sov:false,filter:false,fan:false,comm:false},al:{},hist:[],hT:0};
 }
 const S={t:0,speed:1,pause:false,amb:9.7,rh:55,baro:996,air:28,gasHdr:10,freq:50,plantSet:60,
   tie:true,fd:[true,true,true,true],g:[],ev:[],evN:0,evVer:0,al:{},quiet:false,
@@ -333,7 +467,7 @@ function trip(g,reason,fromAlarm){
   if(g.st!=='shd'){
     g.st='shd';g.stT=0;g.why=reason;
     if(!fromAlarm) addEvent(g.name,'SHD, '+reason,'shd','trip');
-    if(g.cb){g.cb=false;addEvent(g.name,'Generator CB tripped','evt');}
+    if(g.cb){g.cb=false;sfx('cb');addEvent(g.name,'Generator CB tripped','evt');}
   }
 }
 function gridPath(sec){
@@ -400,7 +534,7 @@ function stepGen(g,dt){
       else{
         g.vps.ph=0;
         if(g.vps.p<9.0){g.vps.res='FAILED';g.vpsFail=true;g.st='stopped';g.stT=0;addEvent(g.name,'Start failed: valve proving test','evt')}
-        else{g.vps.res='PASSED';addEvent(g.name,'Valve proving test passed','evt');g.st='crank';g.stT=0;S.air-=2.5;addEvent(g.name,'Start air valve open, cranking','evt')}
+        else{g.vps.res='PASSED';addEvent(g.name,'Valve proving test passed','evt');sfx('start');g.st='crank';g.stT=0;S.air-=2.5;addEvent(g.name,'Start air valve open, cranking','evt')}
       }
       break;
     case 'crank': rpmT=140;tauR=1.2;
@@ -409,11 +543,11 @@ function stepGen(g,dt){
       if(g.stT>25&&g.rpm>592){g.st='sync';g.stT=0;g.noRef=false;addEvent(g.name,'Synchronizing','evt')} break;
     case 'sync': rpmT=path?S.freq*12:600;tauR=3;
       if(!path){if(!g.noRef){g.noRef=true;addEvent(g.name,'Synchronizing on hold: no grid reference on section '+(g.sec+1),'evt')}}
-      else if(g.stT>8){g.cb=true;g.st='load';g.stT=0;addEvent(g.name,'Generator CB closed (synchronized)','evt')}
+      else if(g.stT>8){g.cb=true;sfx('cb');g.st='load';g.stT=0;addEvent(g.name,'Generator CB closed (synchronized)','evt')}
       break;
     case 'load': case 'run': rpmT=S.freq*12;tauR=1; break;
     case 'unload': rpmT=S.freq*12;tauR=1;
-      if(g.P<=700){g.cb=false;g.st='cool';g.stT=0;addEvent(g.name,'Generator CB opened','evt');addEvent(g.name,'TC cooldown at idle, 60 s','evt')} break;
+      if(g.P<=700){g.cb=false;sfx('cb');g.st='cool';g.stT=0;addEvent(g.name,'Generator CB opened','evt');addEvent(g.name,'TC cooldown at idle, 60 s','evt')} break;
     case 'cool': rpmT=600;tauR=5;
       if(g.stT>60){g.st='stopped';g.stT=0;addEvent(g.name,'Engine stopped','evt')} break;
     default: rpmT=0;tauR=6;
@@ -505,6 +639,7 @@ function stepGen(g,dt){
   if(g.rpm>100) g.hrs+=dt/3600;
   g.mwh+=g.P*dt/3.6e6;
 
+  g.hT+=dt;if(g.hT>=5){g.hT=0;g.hist.push([g.P/1000,g.ht_out,g.lo_p,g.exhAvg||0]);if(g.hist.length>120)g.hist.shift()}
   /* alarms and protections */
   const mx=Math.max(...g.exh);
   let di=0,dv=0; for(let i=0;i<16;i++){const d=g.exh[i]-g.exhAvg; if(Math.abs(d)>Math.abs(dv)){dv=d;di=i}}
@@ -568,12 +703,74 @@ function initScenario(){
   S.evVer++;
 }
 
+
+/* ======================= SOUND ======================= */
+const SND={ctx:null,on:true,vol:0.6,master:null,hum:null,nb:null,next:0,
+  cat:{hum:true,start:true,cb:true,alarm:true,trip:true,click:true},
+  names:{hum:'Engine hum',start:'Start air',cb:'Breakers',alarm:'Alarm horn',trip:'Trip siren',click:'Button click'}};
+function noiseBuf(c,sec){const b=c.createBuffer(1,Math.floor(c.sampleRate*sec),c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function audioInit(){
+  if(SND.ctx){if(SND.ctx.state==='suspended')SND.ctx.resume().catch(()=>{});return}
+  try{
+    const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+    const c=new C(); SND.ctx=c; SND.nb=noiseBuf(c,2);
+    SND.master=c.createGain(); SND.master.gain.value=SND.on?SND.vol:0; SND.master.connect(c.destination);
+    const g=c.createGain(); g.gain.value=0;
+    const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=240; lp.Q.value=0.8;
+    const o1=c.createOscillator(); o1.type='sawtooth'; o1.frequency.value=80;
+    const o2=c.createOscillator(); o2.type='triangle'; o2.frequency.value=40; const g2=c.createGain(); g2.gain.value=0.5;
+    const ns=c.createBufferSource(); ns.buffer=SND.nb; ns.loop=true;
+    const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=160; bp.Q.value=0.7; const ng=c.createGain(); ng.gain.value=0.9;
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); ns.connect(bp); bp.connect(ng); ng.connect(lp); lp.connect(g); g.connect(SND.master);
+    o1.start(); o2.start(); ns.start();
+    SND.hum={g,o1,o2};
+  }catch(e){SND.ctx=null}
+}
+function tone(f,dur,type,vol,f2,when){
+  const c=SND.ctx,t=c.currentTime+(when||0),o=c.createOscillator(),g=c.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.linearRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(SND.master); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dur,freq,q,vol,when,type){
+  const c=SND.ctx,t=c.currentTime+(when||0),s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+  s.buffer=SND.nb; f.type=type||'bandpass'; f.frequency.value=freq; f.Q.value=q;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(g); g.connect(SND.master); s.start(t); s.stop(t+dur+0.05);
+}
+function sfx(k){
+  if(!SND.ctx||!SND.on||!SND.cat[k]||S.quiet) return;
+  try{
+    if(k==='click') tone(1900,0.035,'square',0.04);
+    else if(k==='cb'){noise(0.05,2600,1.2,0.6);tone(140,0.14,'sine',0.45,55,0.005);noise(0.04,1400,1,0.35,0.07)}
+    else if(k==='start'){noise(3.2,3800,0.5,0.32,0,'highpass');tone(45,3.6,'sawtooth',0.1,150,0.4)}
+    else if(k==='alarm'){tone(880,0.2,'square',0.1);tone(660,0.2,'square',0.1,null,0.24)}
+    else if(k==='trip'){tone(1150,0.5,'sawtooth',0.12,520);tone(1150,0.5,'sawtooth',0.06,520,0.02)}
+  }catch(e){}
+}
+function soundTick(now,unShd,unAlm){
+  if(!SND.ctx) return;
+  const c=SND.ctx, m=SND.on?SND.vol:0;
+  SND.master.gain.setTargetAtTime(m,c.currentTime,0.05);
+  let load=0,rpm=0,n=0;
+  S.g.forEach(g=>{if(g.rpm>50){load+=(g.rpm/600)*(0.35+0.65*g.l);rpm+=g.rpm;n++}});
+  const hg=SND.cat.hum&&!S.pause?Math.min(0.22,0.05*load):0;
+  SND.hum.g.gain.setTargetAtTime(hg,c.currentTime,0.4);
+  const fr=n?Math.max(20,80*(rpm/n)/600):40;
+  SND.hum.o1.frequency.setTargetAtTime(fr,c.currentTime,0.5); SND.hum.o2.frequency.setTargetAtTime(fr/2,c.currentTime,0.5);
+  if(now>SND.next){
+    if(unShd&&SND.cat.trip){sfx('trip');SND.next=now+1200}
+    else if(unAlm&&SND.cat.alarm){sfx('alarm');SND.next=now+1600}
+  }
+}
+
 /* ======================= VIEW ======================= */
 const $=id=>document.getElementById(id);
 const _c=new Map();
 function set(id,v){if(_c.get(id)===v)return;const e=$(id);if(!e)return;e.textContent=v;_c.set(id,v)}
 function tog(id,c,on){const e=$(id);if(e)e.classList.toggle(c,!!on)}
 function attr(id,a,v){const k=id+'@'+a;if(_c.get(k)===v)return;const e=$(id);if(!e)return;e.setAttribute(a,v);_c.set(k,v)}
+function fl(id,on){tog(id,'off',!on);tog(id,'flow',on)}
 function stCls(g){return g.st==='run'||g.st==='load'?'s-run':g.st==='shd'?'s-shd':g.st==='stopped'?'s-stop':'s-trans'}
 function clock(t,ms){
   const d=new Date(T0+t*1000+5*3600e3),p=(n,l)=>String(n).padStart(l||2,'0');
@@ -697,6 +894,108 @@ function svgExh(){
   return s+`</svg>`;
 }
 
+
+/* analog gauge */
+const GD={};
+function gauge(o){
+  GD[o.id]=o;
+  const A=v=>-120+240*(clamp(v,o.min,o.max)-o.min)/(o.max-o.min);
+  const P=(a,r)=>[o.cx+r*Math.sin(a*Math.PI/180),o.cy-r*Math.cos(a*Math.PI/180)];
+  const r=o.r, fs=o.fs||r*0.24;
+  let s=`<circle class="gface" cx="${o.cx}" cy="${o.cy}" r="${r}"/>`;
+  if(o.red){const a1=A(o.red[0]),a2=A(o.red[1]),[x1,y1]=P(a1,r*0.88),[x2,y2]=P(a2,r*0.88);s+=`<path class="gred" d="M${x1.toFixed(1)} ${y1.toFixed(1)}A${(r*0.88).toFixed(1)} ${(r*0.88).toFixed(1)} 0 ${a2-a1>180?1:0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke-width="${(r*0.1).toFixed(1)}"/>`}
+  const st=(o.max-o.min)/((o.ticks.length-1)*4);
+  for(let v=o.min;v<=o.max+1e-9;v+=st){const a=A(v),[x1,y1]=P(a,r*0.94),[x2,y2]=P(a,r*0.86);s+=`<line class="gtick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="0.8"/>`}
+  o.ticks.forEach(t=>{const a=A(t),[x1,y1]=P(a,r*0.95),[x2,y2]=P(a,r*0.76),[tx,ty]=P(a,r*0.58);
+    s+=`<line class="gtick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="1.6"/><text class="gtxt" x="${tx.toFixed(1)}" y="${(ty+fs*0.36).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}">${o.tl?o.tl(t):t}</text>`});
+  s+=`<text class="gunit" x="${o.cx}" y="${(o.cy+r*0.45).toFixed(1)}" text-anchor="middle" font-size="${(fs*1.05).toFixed(1)}">${o.unit}</text>`;
+  s+=`<line id="${o.id}" class="gneedle" x1="${o.cx}" y1="${(o.cy+r*0.14).toFixed(1)}" x2="${o.cx}" y2="${(o.cy-r*0.84).toFixed(1)}" stroke-width="${Math.max(1.5,r*0.05).toFixed(1)}" transform="rotate(-120 ${o.cx} ${o.cy})"/><circle class="ghub" cx="${o.cx}" cy="${o.cy}" r="${(r*0.08).toFixed(1)}"/>`;
+  return s;
+}
+function needle(id,v){const o=GD[id];if(!o)return;const a=-120+240*(clamp(v,o.min,o.max)-o.min)/(o.max-o.min);attr(id,'transform',`rotate(${a.toFixed(1)} ${o.cx} ${o.cy})`)}
+
+/* control room scene */
+function svgHall(){
+  let s=`<svg class="hall" viewBox="0 0 1320 770" role="img" aria-label="Control room: window to the engine hall and generator control panels">
+  <defs>
+    <linearGradient id="hgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fbad6"/><stop offset="1" stop-color="#d5e5ee"/></linearGradient>
+    <linearGradient id="hgWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d1d5"/><stop offset="1" stop-color="#a9b4b9"/></linearGradient>
+    <linearGradient id="hgFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#939ea2"/><stop offset="1" stop-color="#6c777c"/></linearGradient>
+    <linearGradient id="hgRoom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c454b"/><stop offset="1" stop-color="#262c30"/></linearGradient>
+    <linearGradient id="hgDesk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#434b51"/><stop offset="1" stop-color="#15191c"/></linearGradient>
+    <linearGradient id="hgGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".14"/><stop offset=".45" stop-color="#ffffff" stop-opacity="0"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="hgGlow"><stop offset="0" stop-color="#fff4c9" stop-opacity=".9"/><stop offset="1" stop-color="#fff4c9" stop-opacity="0"/></radialGradient>
+    <clipPath id="hgClip"><rect x="34" y="28" width="1252" height="300"/></clipPath>
+  </defs>
+  <rect width="1320" height="770" fill="url(#hgRoom)"/>
+  <g clip-path="url(#hgClip)">
+    <rect x="34" y="28" width="1252" height="70" fill="url(#hgSky)"/>
+    <rect x="34" y="104" width="1252" height="172" fill="url(#hgWall)"/>`;
+  for(let x=70;x<1290;x+=92) s+=`<line x1="${x}" y1="104" x2="${x}" y2="276" stroke="#a1acb1" stroke-width="1.2"/>`;
+  s+=`<rect x="34" y="96" width="1252" height="9" fill="#525c62"/><rect x="34" y="122" width="1252" height="7" fill="#d4a62f"/><rect x="34" y="129" width="1252" height="2" fill="#8c6c1c"/>`;
+  for(let x=120;x<1290;x+=210) s+=`<rect x="${x}" y="108" width="46" height="5" fill="#fffbe8"/><ellipse cx="${x+23}" cy="150" rx="70" ry="40" fill="url(#hgGlow)" opacity=".25"/>`;
+  s+=`<rect x="34" y="276" width="1252" height="52" fill="url(#hgFloor)"/><line x1="34" y1="318" x2="1286" y2="318" stroke="#d8b53d" stroke-width="3" stroke-dasharray="22 12"/>`;
+  for(let k=0;k<NG;k++){
+    const cx=104+k*159, x=cx-67;
+    s+=`<g id="hg${k}" class="hg" data-sel="${k}" role="button" tabindex="0" aria-label="Select G${k+1}"><g transform="translate(${x} 0)">
+      <rect class="hsel" x="-8" y="186" width="150" height="138" rx="4" fill="none" stroke="#ffd34d" stroke-width="3"/>
+      <ellipse class="glow" cx="66" cy="282" rx="80" ry="10" fill="#ffe39a"/>
+      <g class="vb">
+        <rect x="12" y="44" width="10" height="160" fill="#6e787d" stroke="#4d565b"/>
+        <rect x="9" y="40" width="16" height="6" fill="#4d565b"/>
+        <circle class="puff" cx="17" cy="38" r="6"/><circle class="puff" cx="17" cy="38" r="8" style="animation-delay:.8s"/><circle class="puff" cx="17" cy="38" r="7" style="animation-delay:1.6s"/>
+        <circle class="smoke" cx="18" cy="196" r="7"/><circle class="smoke" cx="18" cy="196" r="9" style="animation-delay:.4s"/><circle class="smoke" cx="18" cy="196" r="6" style="animation-delay:.8s"/>
+        <circle cx="18" cy="208" r="12" fill="#8a969c" stroke="#4d565b" stroke-width="1.5"/><circle cx="18" cy="208" r="4" fill="#4d565b"/>
+        <rect x="4" y="220" width="84" height="58" rx="3" fill="#5c8a7b" stroke="#3a5a4f" stroke-width="1.5"/>`;
+    for(let j=0;j<8;j++) s+=`<rect x="${(8+j*9.8).toFixed(1)}" y="211" width="7.5" height="11" fill="#77a596" stroke="#3a5a4f" stroke-width=".8"/>`;
+    s+=`<rect x="8" y="262" width="76" height="4" fill="#3a5a4f" opacity=".5"/>
+        <rect x="90" y="224" width="44" height="54" rx="12" fill="#466d7e" stroke="#2c4955" stroke-width="1.5"/>
+        <rect x="102" y="212" width="20" height="13" fill="#38596a"/>
+        <circle id="hb${k}" class="beacon" cx="128" cy="206" r="6"/>
+        <text x="46" y="253" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="16">G${k+1}</text>
+      </g>
+      <rect x="-2" y="278" width="138" height="10" fill="#3d454a"/>
+      <text id="hs${k}" x="67" y="303" text-anchor="middle" fill="#1d2326" font-size="12.5" font-weight="600"></text>
+      <text id="hp${k}" x="67" y="318" text-anchor="middle" fill="#1d2326" font-size="12.5" font-family="IBM Plex Mono, monospace"></text>
+    </g></g>`;
+  }
+  s+=`</g><rect x="34" y="28" width="1252" height="300" fill="url(#hgGlass)" pointer-events="none"/>
+  <rect x="34" y="28" width="1252" height="300" fill="none" stroke="#14191c" stroke-width="12"/>`;
+  for(let k=1;k<4;k++) s+=`<rect x="${34+k*313-5}" y="28" width="10" height="300" fill="#14191c"/>`;
+  s+=`<rect x="18" y="330" width="1284" height="14" fill="#5a646a"/><rect x="18" y="344" width="1284" height="4" fill="#20262a"/>`;
+  /* genset control panels */
+  for(let k=0;k<NG;k++){
+    const x0=22+k*134, cx=x0+62;
+    s+=`<g id="cab${k}" class="cab" data-sel="${k}" role="button" tabindex="0" aria-label="G${k+1} control panel">
+      <rect x="${x0}" y="356" width="124" height="340" rx="3" fill="#c7ccce" stroke="#8b9498" stroke-width="1.5"/>
+      <rect x="${x0+5}" y="361" width="114" height="330" fill="none" stroke="#a9b1b5"/>
+      <rect x="${x0+9}" y="367" width="106" height="22" fill="#23292d"/><text x="${cx}" y="382" text-anchor="middle" fill="#e9eef0" font-size="12" font-weight="700" letter-spacing=".06em">G${k+1} · GCP</text>`;
+    s+=gauge({cx,cy:432,r:32,min:0,max:25,ticks:[0,5,10,15,20,25],red:[21,25],id:'nk'+k,unit:'MW',fs:7.5});
+    s+=gauge({cx,cy:510,r:32,min:0,max:800,ticks:[0,200,400,600,800],red:[680,800],id:'nr'+k,unit:'rpm',fs:7.5});
+    [['RUN','g','lr'],['CB','r','lc'],['ALM','a','la'],['TRIP','r','lt']].forEach((L,j)=>{const lx=cx-42+j*28;
+      s+=`<circle cx="${lx}" cy="568" r="10" fill="#9aa2a6"/><circle id="${L[2]}${k}" class="lamp ${L[1]}" cx="${lx}" cy="568" r="7.5"/><text x="${lx}" y="590" text-anchor="middle" fill="#2b3134" font-size="9.5" font-weight="600">${L[0]}</text>`});
+    s+=`<rect class="lcd" x="${x0+14}" y="600" width="96" height="24" rx="2"/><text id="cdp${k}" class="lcdt" x="${x0+104}" y="617" text-anchor="end"></text>`;
+    s+=`<g id="est${k}" class="estop" data-arm="esc${k}" role="button" tabindex="0" aria-label="Emergency stop G${k+1}"><rect x="${cx-24}" y="636" width="48" height="48" fill="#e2c21a" rx="3"/><circle cx="${cx}" cy="660" r="16" fill="#9b1410"/><circle cx="${cx}" cy="658" r="14" fill="#d42019" stroke="#7a0c0c" stroke-width="1"/></g>`;
+    s+=`</g>`;
+  }
+  /* station panel */
+  const x0=22+8*134, cx=x0+95;
+  s+=`<g class="plantcab"><rect x="${x0}" y="356" width="190" height="340" rx="3" fill="#c7ccce" stroke="#8b9498" stroke-width="1.5"/>
+    <rect x="${x0+5}" y="361" width="180" height="330" fill="none" stroke="#a9b1b5"/>
+    <rect x="${x0+9}" y="367" width="172" height="22" fill="#23292d"/><text x="${cx}" y="382" text-anchor="middle" fill="#e9eef0" font-size="12" font-weight="700" letter-spacing=".06em">STATION · 35 kV</text>`;
+  s+=gauge({cx,cy:440,r:42,min:0,max:180,ticks:[0,30,60,90,120,150,180],red:[160,180],id:'npl',unit:'MW',fs:8.5});
+  s+=gauge({cx:cx-45,cy:524,r:30,min:49,max:51,ticks:[49,49.5,50,50.5,51],id:'nhz',unit:'Hz',fs:6.5,tl:t=>t.toFixed(1)});
+  s+=gauge({cx:cx+45,cy:524,r:30,min:30,max:40,ticks:[30,32.5,35,37.5,40],id:'nkv',unit:'kV',fs:6.5,red:[38.5,40]});
+  [['TIE','r','lq'],['F1','r','lf0'],['F2','r','lf1'],['F3','r','lf2'],['F4','r','lf3']].forEach((L,j)=>{const lx=cx-72+j*36;
+    s+=`<circle cx="${lx}" cy="576" r="10" fill="#9aa2a6"/><circle id="${L[2]}" class="lamp ${L[1]}" cx="${lx}" cy="576" r="7.5"/><text x="${lx}" y="598" text-anchor="middle" fill="#2b3134" font-size="9.5" font-weight="600">${L[0]}</text>`});
+  s+=`<rect class="lcd" x="${x0+16}" y="606" width="158" height="24" rx="2"/><text id="cdpl" class="lcdt" x="${x0+168}" y="623" text-anchor="end"></text>`;
+  s+=`<g id="estp" class="estop" data-arm="plantes" role="button" tabindex="0" aria-label="Plant emergency stop"><rect x="${cx-24}" y="636" width="48" height="48" fill="#e2c21a" rx="3"/><circle cx="${cx}" cy="660" r="16" fill="#9b1410"/><circle cx="${cx}" cy="658" r="14" fill="#d42019" stroke="#7a0c0c" stroke-width="1"/></g></g>`;
+  s+=`<rect x="0" y="704" width="1320" height="66" fill="url(#hgDesk)"/><rect x="0" y="704" width="1320" height="3" fill="#69737a"/>
+    <rect x="520" y="724" width="280" height="30" rx="3" fill="#1b2023" stroke="#3a4248"/>`;
+  for(let i=0;i<14;i++) s+=`<rect x="${528+i*19.5}" y="730" width="15" height="8" rx="1.5" fill="#2e353a"/><rect x="${528+i*19.5}" y="742" width="15" height="8" rx="1.5" fill="#2e353a"/>`;
+  return s+`</svg>`;
+}
+
 const SEQ=['stopped','prep','crank','idle','sync','load','run','unload','cool','shd'];
 const MET={
   exh:{n:'Exhaust gas temp.',u:'°C',max:700,lim:[[550,'Alarm 550'],[580,'Shutdown 580']],ticks:[0,100,200,300,400,500,600,700],r2:'Deviation, °C'},
@@ -704,66 +1003,58 @@ const MET={
   kn:{n:'Knock intensity',u:'',max:1000,lim:[[250,'Derating 250'],[700,'Shutdown 700']],ticks:[0,200,400,600,800,1000],r2:'Ign. timing, °BTDC'},
   ign:{n:'Spark voltage',u:'kV',max:30,lim:[],ticks:[0,5,10,15,20,25,30],r2:'Coil & wiring'}
 };
+const TRD=[['Active power','MW',0,22,'var(--accent)',1],['HT water out','°C',40,110,'var(--ht)',1],['LO pressure','bar',0,8,'var(--oil)',2],['Exhaust avg.','°C',0,650,'var(--exh)',0]];
 
 function build(){
-  _c.clear();
+  _c.clear(); for(const k in GD) delete GD[k];
   const v=S.view, root=$('view');
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
+  const g=S.g[S.sel];
   let h='';
-  if(v==='overview'){
+  if(v==='hall'){
+    h=`<section class="panel"><div class="ph"><h2>Control room · engine hall</h2><span class="hint">Нажмите на генератор или его шкаф, чтобы выбрать его в панели управления. Красная кнопка на шкафу — аварийный останов (нажмите дважды).</span></div>
+      <div class="hallwrap">${svgHall()}</div></section>`;
+  }else if(v==='sld'){
     h=`<div class="grid">
-      <section class="panel span-all"><div class="ph"><h2>35 kV switchgear · single-line</h2><span class="hint">Нажмите на выключатель фидера F1–F4 или секционный, чтобы его переключить. Нажмите на генератор, чтобы открыть его экран.</span></div><div class="svgwrap">${svgSLD()}</div></section>
-      <section class="panel"><div class="ph"><h2>Plant power control</h2><span class="pill s-run">Auto</span></div>
-        <div class="slider"><label for="plantSet">Plant active power set-point</label><output id="psv"></output><input type="range" id="plantSet" min="0" max="160" step="1"></div>
-        <dl class="kv"><dt>Gensets on load (auto)</dt><dd id="pAuto"></dd><dt>Available, MW</dt><dd id="pAvail"></dd><dt>Generation, MW</dt><dd id="pGen"></dd><dt>Station aux., MW</dt><dd id="pAux"></dd><dt>Gas, t/h</dt><dd id="pGas"></dd><dt>Plant efficiency</dt><dd id="pEff"></dd></dl>
-        <p class="hint">Уставка делится поровну между генераторами в режиме Auto, которые работают на сеть. Если уставка выше доступной мощности, запустите ещё генератор.</p>
-        <div class="row"><button type="button" class="btn es" id="b_plantes" data-arm="plantes">Plant E-stop</button></div>
-      </section>
+      <section class="panel span-all"><div class="ph"><h2>35 kV switchgear · single-line</h2><span class="hint">Нажмите на выключатель фидера F1–F4 или секционный, чтобы его переключить.</span></div><div class="svgwrap">${svgSLD()}</div></section>
+      <section class="panel"><div class="ph"><h2>Plant</h2></div>
+        <dl class="kv"><dt>Set-point, MW</dt><dd id="pSet"></dd><dt>Gensets on load (auto)</dt><dd id="pAuto"></dd><dt>Available, MW</dt><dd id="pAvail"></dd><dt>Generation, MW</dt><dd id="pGen"></dd><dt>Station aux., MW</dt><dd id="pAux"></dd><dt>Export, MW</dt><dd id="pExp"></dd><dt>Bus tie transfer, MW</dt><dd id="pTie"></dd><dt>Gas, t/h</dt><dd id="pGas"></dd><dt>Plant efficiency</dt><dd id="pEff"></dd></dl></section>
       <section class="panel"><div class="ph"><h2>Plant output · 30 min</h2><span class="hint">Линия — мощность, пунктир — уставка</span></div>
-        <svg class="trend" viewBox="0 0 320 130" role="img" aria-label="Plant output trend"><g id="trG"></g><polyline id="trS" class="ts" points=""/><polyline id="trL" class="tl" points=""/></svg>
-        <dl class="kv"><dt>Export to grid, MW</dt><dd id="pExp"></dd><dt>Bus tie transfer, MW</dt><dd id="pTie"></dd></dl>
-      </section>
-      <section class="panel span-all"><div class="ph"><h2>Gensets</h2></div><div class="cards">${S.g.map((g,i)=>`
-        <div class="card" id="cd${i}"><div class="cardh"><button type="button" class="lnk" data-open="${i}">G${i+1}</button><span class="pill" id="cs${i}"></span></div>
-        <dl class="kv"><dt>Power</dt><dd id="cp${i}"></dd><dt>Gas</dt><dd id="cg${i}"></dd><dt>HT out</dt><dd id="ch${i}"></dd><dt>Mode</dt><dd id="cm${i}"></dd></dl>
-        <div class="row"><button type="button" class="btn sm go" data-cmd="start" data-g="${i}">Start</button><button type="button" class="btn sm" data-cmd="stop" data-g="${i}">Stop</button><button type="button" class="btn sm" data-cmd="reset" data-g="${i}">Reset</button></div></div>`).join('')}</div></section>
+        <svg class="trend" viewBox="0 0 320 130" role="img" aria-label="Plant output trend"><g id="trG"></g><polyline id="trS" class="ts" points=""/><polyline id="trL" class="tl" points=""/></svg></section>
+      <section class="panel span-all"><div class="ph"><h2>Gensets</h2><span class="hint">Нажмите на карточку, чтобы выбрать генератор.</span></div><div class="cards">${S.g.map((x,i)=>`
+        <button type="button" class="card" id="cd${i}" data-sel="${i}"><span class="cardh">G${i+1}<span class="pill" id="cs${i}"></span></span>
+        <dl class="kv"><dt>Power</dt><dd id="cp${i}"></dd><dt>Gas</dt><dd id="cg${i}"></dd><dt>HT out</dt><dd id="ch${i}"></dd><dt>Mode</dt><dd id="cm${i}"></dd></dl></button>`).join('')}</div></section>
     </div>`;
   }else if(v==='genset'){
-    const g=S.g[S.sel];
-    const subs=[['control','Control'],['fuel','Fuel gas'],['lube','Lube oil'],['cool','Cooling'],['exh','Exhaust'],['cyl','Cylinders']];
-    h=`<div class="subnav"><div class="gsel" role="group" aria-label="Select genset">${S.g.map((x,i)=>`<button type="button" class="btn" data-sel="${i}" aria-pressed="${i===S.sel}">G${i+1}</button>`).join('')}</div></div>
-      <div class="ghead"><span class="big">${g.name}</span><span class="pill" id="gh_st"></span><span class="num" id="gh_p"></span><span class="num" id="gh_rpm"></span><span class="hint" id="gh_mode"></span></div>
-      <div class="subnav" role="group" aria-label="Genset screens">${subs.map(s=>`<button type="button" class="btn sm" data-sub="${s[0]}" aria-pressed="${S.sub===s[0]}">${s[1]}</button>`).join('')}</div>`;
-    h+=buildSub(g);
+    const subs=[['control','Overview'],['fuel','Fuel gas'],['lube','Lube oil'],['cool','Cooling'],['exh','Exhaust'],['cyl','Cylinders']];
+    h=`<div class="subnav" role="group" aria-label="${g.name} screens"><b style="font-size:20px;margin-right:6px">${g.name}</b>${subs.map(s=>`<button type="button" class="btn sm" data-sub="${s[0]}" aria-pressed="${S.sub===s[0]}">${s[1]}</button>`).join('')}</div>`+buildSub(g);
   }else if(v==='events'){
-    const fl=[['all','All'],['active','Active alarms'],['PLANT','Plant']].concat(S.g.map(g=>[g.name,g.name]));
+    const flt=[['all','All'],['active','Active alarms'],['PLANT','Plant']].concat(S.g.map(x=>[x.name,x.name]));
     h=`<section class="panel"><div class="ph"><h2>Event log</h2><span class="hint">Красный — тревога не квитирована. Синий — квитирована, ещё активна. Серый — вернулась в норму. Зелёный — событие.</span></div>
-      <div class="evtool">${fl.map(f=>`<button type="button" class="btn sm" data-evf="${f[0]}" aria-pressed="${S.evFilter===f[0]}">${f[1]}</button>`).join('')}<span class="hint" id="evCnt" style="margin-left:auto"></span></div>
+      <div class="evtool">${flt.map(f=>`<button type="button" class="btn sm" data-evf="${f[0]}" aria-pressed="${S.evFilter===f[0]}">${f[1]}</button>`).join('')}<span class="hint" id="evCnt" style="margin-left:auto"></span></div>
       <div class="evlist" id="evList"></div></section>`;
   }else{
-    const g=S.g[S.sel];
     const cylOpts=sel=>`<option value="-1">None</option>`+CYL.map((c,i)=>`<option value="${i}"${sel===i?' selected':''}>${c}</option>`).join('');
     h=`<div class="grid">
-      <section class="panel"><div class="ph"><h2>Fault injection</h2></div>
-        <div class="gsel" role="group" aria-label="Select genset">${S.g.map((x,i)=>`<button type="button" class="btn" data-sel="${i}" aria-pressed="${i===S.sel}">G${i+1}</button>`).join('')}</div>
-        <div class="frow"><div><b>Knock in cylinder</b><p>Растёт с нагрузкой выше 50%. Автоматика снижает мощность до 70%.</p></div><select class="inp" id="f_knock" aria-label="Knock cylinder">${cylOpts(g.f.knock)}</select></div>
+      <section class="panel"><div class="ph"><h2>Fault injection · ${g.name}</h2><span class="hint">Генератор выбирается в панели управления.</span></div>
+        <div class="frow"><div><b>Knock in cylinder</b><p>Растёт при нагрузке выше 50%. Автоматика снижает мощность до 70%.</p></div><select class="inp" id="f_knock" aria-label="Knock cylinder">${cylOpts(g.f.knock)}</select></div>
         <div class="frow"><div><b>Ignition fault (misfire)</b><p>Цилиндр не работает. Через 90 с останов двигателя.</p></div><select class="inp" id="f_mis" aria-label="Misfire cylinder">${cylOpts(g.f.misfire)}</select></div>
         <div class="frow"><div><b>SOV-2 not tight</b><p>Тест проверки клапанов при пуске не проходит.</p></div><button type="button" class="btn sm" data-fault="sov" id="ff_sov"></button></div>
         <div class="frow"><div><b>LO filter clogging</b><p>Растёт перепад на фильтре, падает давление масла.</p></div><button type="button" class="btn sm" data-fault="filter" id="ff_filter"></button></div>
         <div class="frow"><div><b>Radiator fans R3, R4 failure</b><p>Мощность охлаждения 60%. При высокой нагрузке растёт температура HT.</p></div><button type="button" class="btn sm" data-fault="fan" id="ff_fan"></button></div>
         <div class="frow"><div><b>Protection relay link fault</b><p>Только тревога. Пуск не блокируется.</p></div><button type="button" class="btn sm" data-fault="comm" id="ff_comm"></button></div>
-        <div class="row" style="margin-top:10px"><button type="button" class="btn" data-cmd="clearf">Clear all faults on ${g.name}</button></div>
+        <div style="margin-top:10px"><button type="button" class="btn" data-cmd="clearf">Clear all faults on ${g.name}</button></div>
       </section>
-      <section class="panel"><div class="ph"><h2>Environment &amp; simulation</h2></div>
+      <section class="panel"><div class="ph"><h2>Environment</h2></div>
         <div class="slider"><label for="in_amb">Ambient temperature</label><output id="ambv"></output><input type="range" id="in_amb" min="-30" max="45" step="0.5"></div>
         <p class="hint">Выше +35 °C доступная мощность снижается на 1,2% на каждый градус. Жара увеличивает нагрузку на радиаторы.</p>
-        <div class="row"><button type="button" class="btn" id="b_resetsim" data-arm="resetsim">Restart scenario</button></div>
+        <div style="margin-top:8px"><button type="button" class="btn" id="b_resetsim" data-arm="resetsim">Restart scenario</button></div>
         <h3 style="margin-top:16px">Training scenarios</h3>
         <ol class="scn">
-          <li><b>Пуск и набор нагрузки.</b> Запустите G4. Наблюдайте тест клапанов, прокрутку, синхронизацию. Поднимите уставку станции до 80 MW.</li>
+          <li><b>Пуск и набор нагрузки.</b> Выберите G4, нажмите Start. Наблюдайте тест клапанов, прокрутку, синхронизацию. Поднимите уставку станции до 80 MW.</li>
           <li><b>Детонация.</b> Задайте knock на G2, цилиндр B5. Наблюдайте снижение мощности, сдвиг угла зажигания, перераспределение нагрузки.</li>
           <li><b>Засорение масляного фильтра.</b> Включите на G1. Найдите тревогу и выполните промывку фильтра на экране Lube oil до останова.</li>
-          <li><b>Отказ вентиляторов в жару.</b> Ambient +38 °C, отказ R3/R4 на G3. Снизьте нагрузку G3 в режиме Manual до стабилизации HT.</li>
+          <li><b>Отказ вентиляторов в жару.</b> Ambient +38 °C, отказ R3/R4 на G3. Переведите G3 в Manual и снизьте нагрузку до стабилизации HT.</li>
           <li><b>Сброс нагрузки.</b> Отключите секционный выключатель, затем F1 и F2. Генераторы секции 1 отключатся защитой.</li>
           <li><b>Неудачный пуск.</b> Включите SOV-2 not tight на G5 и запустите его. Найдите причину в журнале.</li>
         </ol>
@@ -772,22 +1063,27 @@ function build(){
   }
   h+=`<p class="foot">Учебная модель. Значения и уставки условные и упрощённые. Модель не повторяет алгоритмы реального производителя оборудования.</p>`;
   root.innerHTML=h;
-  if(v==='overview'){const p=$('plantSet');p.value=S.plantSet;let gr='';for(let k=0;k<=4;k++){const y=10+k*25;gr+=`<line class="gr" x1="30" y1="${y}" x2="318" y2="${y}"/><text x="26" y="${y+4}" text-anchor="end" font-size="10" class="lbl">${160-k*40}</text>`}$('trG').innerHTML=gr}
-  if(v==='instr'){$('in_amb').value=S.amb}
-  if(v==='genset'&&S.sub==='control'){$('in_pset').value=S.g[S.sel].pSet;$('in_qset').value=S.g[S.sel].qSet}
+  if(v==='sld'){let gr='';for(let k=0;k<=4;k++){const y=10+k*25;gr+=`<line class="gr" x1="30" y1="${y}" x2="318" y2="${y}"/><text x="26" y="${y+4}" text-anchor="end" font-size="10" class="lbl">${160-k*40}</text>`}$('trG').innerHTML=gr}
+  if(v==='instr') $('in_amb').value=S.amb;
   S._evBuilt=-1;
   render();
 }
 function buildSub(g){
   const sub=S.sub;
   if(sub==='control'){
+    const gz=[
+      {cx:80,cy:78,r:66,fs:11,min:0,max:25,ticks:[0,5,10,15,20,25],red:[21,25],id:'gk',unit:'MW',cap:'Active power',v:'gkv'},
+      {cx:80,cy:78,r:66,fs:11,min:0,max:800,ticks:[0,200,400,600,800],red:[680,800],id:'gr',unit:'rpm',cap:'Engine speed',v:'grv'},
+      {cx:80,cy:78,r:66,fs:11,min:40,max:120,ticks:[40,60,80,100,120],red:[98,120],id:'gh',unit:'°C',cap:'HT water out',v:'ghv'},
+      {cx:80,cy:78,r:66,fs:11,min:0,max:8,ticks:[0,2,4,6,8],red:[0,3],id:'go',unit:'bar',cap:'LO pressure',v:'gov'}];
     return `<div class="grid">
+      <section class="panel span-all"><div class="gauges">${gz.map(o=>`<figure><svg viewBox="0 0 160 160" role="img" aria-label="${o.cap}">${gauge(o)}<text id="${o.v}" class="gval" x="80" y="150" text-anchor="middle"></text></svg><figcaption>${o.cap}</figcaption></figure>`).join('')}</div></section>
+      <section class="panel span-all"><div class="ph"><h2>Trends · 10 min</h2></div><div class="trends">${TRD.map((t,k)=>`<figure><figcaption><span>${t[0]}</span><span class="num" id="tdv${k}"></span></figcaption><svg viewBox="0 0 240 80" preserveAspectRatio="none"><line class="gr" x1="0" y1="20" x2="240" y2="20"/><line class="gr" x1="0" y1="40" x2="240" y2="40"/><line class="gr" x1="0" y1="60" x2="240" y2="60"/><text x="3" y="10">${t[3]}</text><text x="3" y="77">${t[2]}</text><polyline id="tdl${k}" style="stroke:${t[4]}" points=""/></svg></figure>`).join('')}</div></section>
       <section class="panel"><h3>Start conditions</h3><ul class="conds">${startConds(g).map((c,k)=>`<li id="cond${k}">${c.t}${c.req?'':'<small>info</small>'}</li>`).join('')}</ul>
-        <h3>Auxiliaries</h3><dl class="kv"><dt>Prelube pump</dt><dd id="ax_pl"></dd><dt>Preheater</dt><dd id="ax_ph"></dd><dt>Start air</dt><dd id="ax_air"></dd><dt>Running hours</dt><dd id="ax_h"></dd><dt>Active energy</dt><dd id="ax_e"></dd></dl>
-        <p class="hint">Пуск возможен, когда все обязательные условия зелёные. Подогреватель держит HT около 60 °C в резерве.</p></section>
+        <h3>Auxiliaries</h3><dl class="kv"><dt>Prelube pump</dt><dd id="ax_pl"></dd><dt>Preheater</dt><dd id="ax_ph"></dd><dt>Start air</dt><dd id="ax_air"></dd><dt>Running hours</dt><dd id="ax_h"></dd><dt>Active energy</dt><dd id="ax_e"></dd></dl></section>
       <section class="panel"><h3>Start / stop sequence</h3><ol class="seq">${SEQ.map(s=>`<li id="sq_${s}"${s==='shd'?' class="shd"':''}>${ST[s]}</li>`).join('')}</ol>
         <div class="box2"><b>Valve proving test</b><dl class="kv"><dt>Phase</dt><dd id="vp_ph"></dd><dt>Interspace</dt><dd id="vp_p"></dd><dt>Result</dt><dd id="vp_r"></dd></dl></div>
-        <div class="box2" id="tripbox"><b>Last trip</b><div id="tr_why" class="hint"></div></div></section>
+        <div class="box2"><b>Last trip</b><div id="tr_why" class="hint"></div></div></section>
       <section class="panel"><h3>Generator · 35 kV</h3>
         <div class="meas">
           <div><label>Active power</label><b><span id="m_p"></span><u>kW</u></b></div>
@@ -798,29 +1094,21 @@ function buildSub(g){
           <div><label>Power factor</label><b><span id="m_pf"></span></b></div>
           <div><label>Winding max</label><b><span id="m_w"></span><u>°C</u></b></div>
           <div><label>Bearing D / ND</label><b><span id="m_b"></span><u>°C</u></b></div>
-        </div>
-        <div class="pbar" aria-hidden="true"><i id="m_pb"></i><s id="m_pm"></s></div>
-        <div class="pbar-l"><span>0</span><span id="m_cb"></span><span>20 MW</span></div>
-        <h3>Commands</h3>
-        <div class="row"><button type="button" class="btn go" data-cmd="start" data-g="${g.i}">Start</button><button type="button" class="btn" data-cmd="stop" data-g="${g.i}">Stop</button><button type="button" class="btn" data-cmd="reset" data-g="${g.i}">Reset</button><button type="button" class="btn es" id="b_es" data-arm="es">E-stop</button></div>
-        <h3>Load control</h3>
-        <div class="row" role="group" aria-label="Mode"><button type="button" class="btn sm" id="md_a" data-cmd="auto" data-g="${g.i}">Auto (plant)</button><button type="button" class="btn sm" id="md_m" data-cmd="manual" data-g="${g.i}">Manual</button></div>
-        <div class="slider"><label for="in_pset">Active power set-point (Manual)</label><output id="psetv"></output><input type="range" id="in_pset" min="1000" max="20000" step="100"></div>
-        <div class="slider"><label for="in_qset">Reactive power set-point</label><output id="qsetv"></output><input type="range" id="in_qset" min="-6000" max="10000" step="100"></div>
-      </section></div>`;
+          <div><label>Breaker</label><b><span id="m_cb"></span></b></div>
+          <div><label>Max available</label><b><span id="m_pm"></span><u>kW</u></b></div>
+        </div></section></div>`;
   }
   if(sub==='fuel') return `<section class="panel"><div class="ph"><h2>Fuel gas</h2><span class="hint">Перед каждым пуском автоматика проверяет плотность клапанов SOV-1 и SOV-2 по падению давления между ними.</span></div><div class="svgwrap">${svgFuel()}</div></section>`;
-  if(sub==='lube') return `<section class="panel"><div class="ph"><h2>Lube oil</h2><span class="hint">При росте перепада на фильтре выполните промывку. Иначе давление масла упадёт до останова.</span></div><div class="svgwrap">${svgLube()}</div><div class="row" style="margin-top:10px"><button type="button" class="btn" data-cmd="flush" data-g="${g.i}">Backflush LO filter</button><span class="hint">Промывка переключает на чистый элемент. Причину засорения устраняет инструктор.</span></div></section>`;
+  if(sub==='lube') return `<section class="panel"><div class="ph"><h2>Lube oil</h2><span class="hint">При росте перепада на фильтре выполните промывку. Иначе давление масла упадёт до останова.</span></div><div class="svgwrap">${svgLube()}</div><div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" data-cmd="flush">Backflush LO filter</button><span class="hint">Промывка переключает на чистый элемент. Причину засорения устраняет инструктор.</span></div></section>`;
   if(sub==='cool') return `<section class="panel"><div class="ph"><h2>Cooling water</h2><span class="hint">Контур HT охлаждает рубашки цилиндров. Контур LT охлаждает наддувочный воздух и масло.</span></div><div class="svgwrap">${svgCool()}</div></section>`;
   if(sub==='exh') return `<section class="panel"><div class="ph"><h2>Exhaust gas &amp; charge air</h2><span class="hint">Двухступенчатый турбонаддув: LP и HP на каждый ряд цилиндров.</span></div><div class="svgwrap">${svgExh()}</div></section>`;
-  /* cylinders */
   const m=MET[S.metric];
   const ticks=m.ticks.map(t=>`<span class="ax" style="bottom:${t/m.max*100}%">${t}</span>`+(t?`<div class="gl" style="bottom:${t/m.max*100}%"></div>`:'')).join('');
   const lims=m.lim.map((L,k)=>`<div class="lim${k?' s':''}" style="bottom:${L[0]/m.max*100}%"><span>${L[1]}</span></div>`).join('');
   const bars=g2=>`<div class="grp">${g2.map(i=>`<div class="bar"><i id="br${i}"></i></div>`).join('')}</div>`;
   const A=[0,1,2,3,4,5,6,7],B=[8,9,10,11,12,13,14,15];
   return `<section class="panel"><div class="ph"><h2>Cylinders · ${m.n}${m.u?', '+m.u:''}</h2>
-    <div class="row">${Object.keys(MET).map(k=>`<button type="button" class="btn sm" data-met="${k}" aria-pressed="${S.metric===k}">${MET[k].n}</button>`).join('')}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(MET).map(k=>`<button type="button" class="btn sm" data-met="${k}" aria-pressed="${S.metric===k}">${MET[k].n}</button>`).join('')}</div></div>
     <div class="cchart">${ticks}${lims}<div class="bars">${bars(A)}${bars(B)}</div></div>
     <div class="cnames"><div class="grp">${A.map(i=>`<span>${CYL[i]}</span>`).join('')}</div><div class="grp">${B.map(i=>`<span>${CYL[i]}</span>`).join('')}</div></div>
     <div class="tblw" style="margin-top:12px"><table class="ct"><thead><tr><th></th>${CYL.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
@@ -828,33 +1116,71 @@ function buildSub(g){
     <p class="hint">Ряд A — слева, ряд B — справа. Отклонение температуры одного цилиндра от среднего часто первый признак пропуска зажигания.</p></section>`;
 }
 
+function evCls(e){return !e.ack?'e-un':(e.kind==='alm'||e.kind==='shd')&&e.act?'e-ak':e.kind==='evt'?'e-evt':'e-clr'}
 function render(){
   set('hP',f1(S.plantP/1000));set('hQ',f1(S.plantQ/1000));set('hE',f1(S.exportP/1000));set('hF',f2(S.freq));set('hA',f1(S.amb));
   set('hClock',clock(S.t));
-  const un=new Set(), act=[];
-  let nUn=0,nAct=0,top=null,topAck=null;
+  const un=new Set(); let nUn=0,nAct=0,top=null,topAck=null; S.unShd=false; S.unAlm=false;
   for(const e of S.ev){
-    if(!e.ack){un.add(e.tag);nUn++;if(!top)top=e}
+    if(!e.ack){un.add(e.tag);nUn++;if(!top)top=e;if(e.kind==='shd')S.unShd=true;else if(e.kind==='alm')S.unAlm=true}
     if(e.act){nAct++;if(e.ack&&!topAck)topAck=e}
   }
-  S.g.forEach((g,i)=>{const c=$('chip'+i);const k='chip '+stCls(g)+(un.has(g.name)?' blink':'')+(S.view!=='overview'&&S.sel===i?' sel':'');if(c.className!==k)c.className=k});
-  const bar=$('almbar'); bar.classList.toggle('un',nUn>0);
-  const shown=top||topAck;
-  const html=shown?`<b>${clock(shown.t)}</b>${shown.tag} · ${shown.txt}`:'No active alarms';
-  if(_c.get('almh')!==html){$('almTxt').innerHTML=html;_c.set('almh',html)}
-  set('almCnt',`${nUn} unack · ${nAct} active`);
-  [['spd0',S.pause],['spd1',!S.pause&&S.speed===1],['spd10',!S.pause&&S.speed===10],['spd60',!S.pause&&S.speed===60]].forEach(([id,on])=>attr(id,'aria-pressed',String(on)));
-  ['plantes','resetsim','es'].forEach(k=>{const b=$('b_'+k);if(b){const on=S.arm===k&&performance.now()-S.armT<3000;b.classList.toggle('armed',on);const t=on?'Confirm':({plantes:'Plant E-stop',resetsim:'Restart scenario',es:'E-stop'})[k];if(b.textContent!==t)b.textContent=t}});
+  set('hAlm',`ALM ${nUn}/${nAct}`);tog('hAlm','un',nUn>0);
+  renderDock(top||topAck,nUn,nAct);
+  if(_c.get('tk')!==S.evVer){_c.set('tk',S.evVer);
+    $('ticker').innerHTML=S.ev.slice(0,5).map(e=>`<div class="tk ${evCls(e)}"><span class="tm">${clock(e.t)}</span><span class="tg">${e.tag}</span><span>${e.txt}</span></div>`).join('')||'<div class="tk"><span></span><span></span><span>No events</span></div>'}
+  ['plantes','resetsim','es'].forEach(k=>{const on=S.arm===k&&performance.now()-S.armT<3000;
+    (k==='es'?['b_es','b_esq']:['b_'+k]).forEach(id=>{const b=$(id);if(!b)return;b.classList.toggle('armed',on);const t=on?'Confirm':({plantes:'Plant E-stop',resetsim:'Restart scenario',es:'E-stop'})[k];if(b.textContent!==t)b.textContent=t});
+  });
   const v=S.view;
-  if(v==='overview') rOverview(); else if(v==='genset') rGenset(); else if(v==='events') rEvents(); else rInstr();
+  if(v==='hall') rHall(); else if(v==='sld') rSLD(); else if(v==='genset') rGenset(); else if(v==='events') rEvents(); else rInstr();
 }
-function rOverview(){
+function renderDock(shown,nUn,nAct){
+  const g=S.g[S.sel];
+  S.g.forEach((x,i)=>{const b=$('gp'+i+'b');if(!b)return;const k=stCls(x);if(b.className!==k)b.className=k;attr('gp'+i+'b','aria-pressed',String(i===S.sel))});
+  set('dg_name',g.name);attr('dg_st','class','pill '+stCls(g));set('dg_st',ST[g.st]);
+  set('dg_mode',(g.mode==='auto'?'Auto':'Manual')+(g.derate<1?` · derated ${f0(g.pmax/1000)} MW`:''));
+  set('dg_p',f1(g.P/1000)+' MW');set('dg_rpm',f0(g.rpm)+' rpm');set('dg_ht',f1(g.ht_out)+' °C');
+  set('q_name',g.name);set('q_st',`${ST[g.st]} · ${f1(g.P/1000)} MW`);
+  attr('md_a','aria-pressed',String(g.mode==='auto'));attr('md_m','aria-pressed',String(g.mode==='manual'));
+  const ps=$('in_pset'),dis=g.mode!=='manual';if(ps.disabled!==dis)ps.disabled=dis;
+  set('psetv',f0(g.pSet)+' kW');set('qsetv',f0(g.qSet)+' kVAr');set('psv',S.plantSet+' MW');
+  set('dp_av',`${S.g.filter(x=>x.cb).length} · ${f1(S.g.filter(x=>x.cb).reduce((a,x)=>a+x.pmax,0)/1000)} MW`);
+  const html=shown?`<small>${clock(shown.t)} · ${shown.tag}</small>${shown.txt}`:'No active alarms';
+  if(_c.get('dka')!==html){$('dk_alm').innerHTML=html;_c.set('dka',html)}
+  tog('dk_alm','un',nUn>0);
+  [['spd0',S.pause],['spd1',!S.pause&&S.speed===1],['spd10',!S.pause&&S.speed===10],['spd60',!S.pause&&S.speed===60]].forEach(([id,on])=>attr(id,'aria-pressed',String(on)));
+  set('snd_m',SND.on?'Sound on':'Muted');attr('snd_m','aria-pressed',String(!SND.on));
+  set('snd_hint',SND.ctx?(SND.on?'':'Звук выключен.'):'Звук включится после первого нажатия на экран.');
+}
+function rHall(){
+  S.g.forEach((g,k)=>{
+    const cls='hg'+(g.fired?' run':'')+(g.st==='crank'?' crank':'')+(g.st==='shd'?' shd':'')+(['prep','crank','idle','sync','unload','cool'].includes(g.st)?' trans':'')+(k===S.sel?' sel':'');
+    attr('hg'+k,'class',cls);
+    set('hs'+k,ST[g.st]);set('hp'+k,g.cb?f1(g.P/1000)+' MW':(g.rpm>5?f0(g.rpm)+' rpm':''));
+    attr('cab'+k,'class','cab'+(k===S.sel?' sel':''));
+    needle('nk'+k,g.P/1000);needle('nr'+k,g.rpm);
+    const hasAl=Object.keys(g.al).length>0, unA=S.ev.some(e=>!e.ack&&e.tag===g.name&&e.kind==='alm'), unS=S.ev.some(e=>!e.ack&&e.tag===g.name&&e.kind==='shd');
+    attr('lr'+k,'class','lamp g'+(g.fired?' on':''));
+    attr('lc'+k,'class','lamp r'+(g.cb?' on':''));
+    attr('la'+k,'class','lamp a'+(hasAl||unA?' on':'')+(unA?' bl':''));
+    attr('lt'+k,'class','lamp r'+(g.st==='shd'?' on':'')+(unS?' bl':''));
+    set('cdp'+k,g.cb?f1(g.P/1000)+' MW':g.rpm>5?f0(g.rpm)+' rpm':'--.-');
+    attr('est'+k,'class','estop'+(S.arm==='esc'+k&&performance.now()-S.armT<3000?' armed':''));
+  });
+  needle('npl',S.plantP/1000);needle('nhz',S.freq);
+  const busU=S.g.filter(x=>x.cb).length||S.fd.some(Boolean)?35+0.05*Math.sin(S.t/19):0;needle('nkv',busU);
+  attr('lq','class','lamp r'+(S.tie?' on':''));for(let k=0;k<4;k++)attr('lf'+k,'class','lamp r'+(S.fd[k]?' on':''));
+  set('cdpl','EXP '+f1(S.exportP/1000)+' MW');
+  attr('estp','class','estop'+(S.arm==='plantes'&&performance.now()-S.armT<3000?' armed':''));
+}
+function rSLD(){
   S.g.forEach((g,i)=>{
     const run=g.st==='run'||g.st==='load';
     tog('gc'+i,'run',run);tog('gc'+i,'shd',g.st==='shd');tog('gc'+i,'trans',!run&&g.st!=='shd'&&g.st!=='stopped');
     tog('gcb'+i,'on',g.cb);tog('gw'+i,'on',g.u>1);tog('gwb'+i,'on',g.cb);
     set('gp'+i,g.cb?f1(g.P/1000)+' MW':'');set('gst'+i,ST[g.st]);
-    attr('cs'+i,'class','pill '+stCls(g));set('cs'+i,ST[g.st]);attr('cd'+i,'class','card '+stCls(g));
+    attr('cs'+i,'class','pill '+stCls(g));set('cs'+i,ST[g.st]);attr('cd'+i,'aria-pressed',String(i===S.sel));
     set('cp'+i,f1(g.P/1000)+' MW');set('cg'+i,f0(g.flow)+' kg/h');set('ch'+i,f1(g.ht_out)+' °C');set('cm'+i,g.mode==='auto'?'Auto':'Manual');
   });
   const live=[S.fd[0]||S.fd[1]||S.g.some(g=>g.cb&&g.sec===0)||(S.tie&&(S.fd[2]||S.fd[3])),S.fd[2]||S.fd[3]||S.g.some(g=>g.cb&&g.sec===1)||(S.tie&&(S.fd[0]||S.fd[1]))];
@@ -862,63 +1188,51 @@ function rOverview(){
   for(let k=0;k<4;k++){tog('fcb'+k,'on',S.fd[k]);tog('fw'+k,'on',live[k<2?0:1]);tog('fwb'+k,'on',S.fd[k]);tog('fwc'+k,'on',S.fd[k]);set('fp'+k,S.fd[k]?f1(S.fP[k]/1000)+' MW':'open')}
   tog('tieCB','on',S.tie);set('tieP',S.tie?(S.tieP>=0?'→ ':'← ')+f1(Math.abs(S.tieP)/1000)+' MW':'open');
   set('auxP',f2(S.aux/1000)+' MW');
-  set('psv',S.plantSet+' MW');
-  const auto=S.g.filter(g=>g.cb&&g.mode==='auto');
-  set('pAuto',String(auto.length));set('pAvail',f1(S.g.filter(g=>g.cb).reduce((a,g)=>a+g.pmax,0)/1000));
-  set('pGen',f1(S.plantP/1000));set('pAux',f2(S.aux/1000));
-  const gas=S.g.reduce((a,g)=>a+g.flow,0);set('pGas',f2(gas/1000));
-  set('pEff',gas>100?f1(S.plantP/(gas/3600*LHV*1000)*100)+' %':'—');
-  set('pExp',f1(S.exportP/1000));set('pTie',S.tie?f1(S.tieP/1000):'open');
-  const H=S.hist, n=180, x=i=>30+i*(288/(n-1)), y=v=>10+(160-clamp(v,0,160))/160*100;
-  const ptsL=H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[0]).toFixed(1)}`).join(' ');
-  const ptsS=H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
-  attr('trL','points',ptsL);attr('trS','points',ptsS);
+  set('pSet',String(S.plantSet));set('pAuto',String(S.g.filter(g=>g.cb&&g.mode==='auto').length));set('pAvail',f1(S.g.filter(g=>g.cb).reduce((a,g)=>a+g.pmax,0)/1000));
+  set('pGen',f1(S.plantP/1000));set('pAux',f2(S.aux/1000));set('pExp',f1(S.exportP/1000));set('pTie',S.tie?f1(S.tieP/1000):'open');
+  const gas=S.g.reduce((a,g)=>a+g.flow,0);set('pGas',f2(gas/1000));set('pEff',gas>100?f1(S.plantP/(gas/3600*LHV*1000)*100)+' %':'—');
+  const H=S.hist,n=180,x=i=>30+i*(288/(n-1)),y=v=>10+(160-clamp(v,0,160))/160*100;
+  attr('trL','points',H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[0]).toFixed(1)}`).join(' '));
+  attr('trS','points',H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '));
 }
 function rGenset(){
-  const g=S.g[S.sel];
-  attr('gh_st','class','pill '+stCls(g));set('gh_st',ST[g.st]);set('gh_p',f0(g.P)+' kW');set('gh_rpm',f0(g.rpm)+' rpm');
-  set('gh_mode',(g.mode==='auto'?'Auto, plant control':'Manual set-point')+(g.derate<1?` · derated to ${f0(g.pmax/1000)} MW`:''));
-  const sub=S.sub;
+  const g=S.g[S.sel], sub=S.sub;
   if(sub==='control'){
-    const idle=g.st==='stopped'||g.st==='shd';startConds(g).forEach((c,k)=>{tog('cond'+k,'ok',idle&&c.ok);tog('cond'+k,'bad',idle&&!c.ok&&c.req)});
+    needle('gk',g.P/1000);needle('gr',g.rpm);needle('gh',g.ht_out);needle('go',g.lo_p);
+    set('gkv',f1(g.P/1000)+' MW');set('grv',f0(g.rpm)+' rpm');set('ghv',f1(g.ht_out)+' °C');set('gov',f2(g.lo_p)+' bar');
+    TRD.forEach((t,k)=>{const H=g.hist,n=120;const pts=H.map((p,i)=>`${((n-H.length+i)*240/(n-1)).toFixed(1)},${(80-(clamp(p[k],t[2],t[3])-t[2])/(t[3]-t[2])*80).toFixed(1)}`).join(' ');attr('tdl'+k,'points',pts);const last=H.length?H[H.length-1][k]:0;set('tdv'+k,(t[5]===0?f0(last):t[5]===2?f2(last):f1(last))+' '+t[1])});
+    const idle=g.st==='stopped'||g.st==='shd';
+    startConds(g).forEach((c,k)=>{tog('cond'+k,'ok',idle&&c.ok);tog('cond'+k,'bad',idle&&!c.ok&&c.req)});
     const ci=SEQ.indexOf(g.st);
     SEQ.forEach((s,k)=>{tog('sq_'+s,'cur',s===g.st);tog('sq_'+s,'done',g.st!=='shd'&&k<ci&&s!=='stopped')});
-    set('ax_pl',['stopped','prep','shd'].includes(g.st)?'Running':(g.rpm>300?'Stand-by':'Running'));
-    set('ax_ph',g.pre?'On':'Off');set('ax_air',f1(S.air)+' bar');set('ax_h',f0(g.hrs)+' h');set('ax_e',f0(g.mwh)+' MWh');
-    set('vp_ph',['Idle','Pressurizing (SOV-1 open)','Monitoring decay'][g.vps.ph]||'Idle');set('vp_p',f2(g.vps.p)+' bar');set('vp_r',g.vps.res);
-    set('tr_why',g.why?g.why:'None');
+    set('ax_pl',g.rpm>300?'Stand-by':'Running');set('ax_ph',g.pre?'On':'Off');set('ax_air',f1(S.air)+' bar');set('ax_h',f0(g.hrs)+' h');set('ax_e',f0(g.mwh)+' MWh');
+    set('vp_ph',g.st==='prep'?(['Idle','Pressurizing (SOV-1 open)','Monitoring decay'][g.vps.ph]||'Idle'):'Idle');set('vp_p',f2(g.st==='prep'?g.vps.p:0)+' bar');set('vp_r',g.vps.res);
+    set('tr_why',g.why||'None');
     set('m_p',f0(g.P));set('m_q',f0(g.Q));set('m_u',f2(g.u));set('m_f',f2(g.freq));
-    set('m_i',g.I>0?`${f0(g.I)} / ${f0(g.I*1.003)} / ${f0(g.I*0.998)}`:'0 / 0 / 0');
+    set('m_i',g.I>0?`${f0(g.I)}/${f0(g.I*1.003)}/${f0(g.I*0.998)}`:'0/0/0');
     const s=Math.hypot(g.P,g.Q);set('m_pf',s>50?f2(g.P/s):'—');
-    set('m_w',f0(Math.max(...g.wind)));set('m_b',f0(g.brgD)+' / '+f0(g.brgND));
-    attr('m_pb','style',`width:${clamp(g.P/PN*100,0,100).toFixed(1)}%`);attr('m_pm','style',`left:${clamp(g.pmax/PN*100,0,100).toFixed(1)}%`);
-    set('m_cb',g.cb?'CB closed · on grid':'CB open');
-    attr('md_a','aria-pressed',String(g.mode==='auto'));attr('md_m','aria-pressed',String(g.mode==='manual'));
-    const ps=$('in_pset');if(ps){const dis=g.mode!=='manual';if(ps.disabled!==dis)ps.disabled=dis}
-    set('psetv',f0(g.pSet)+' kW');set('qsetv',f0(g.qSet)+' kVAr');
-    const es=$('b_es');
+    set('m_w',f0(Math.max(...g.wind)));set('m_b',f0(g.brgD)+' / '+f0(g.brgND));set('m_cb',g.cb?'Closed':'Open');set('m_pm',f0(g.pmax));
   }else if(sub==='fuel'){
-    const run=g.fired||g.st==='crank';
-    set('fu_en','ENGINE '+g.name);set('fu_hdr',f2(S.gasHdr)+' bar');set('fu_fdp','dp '+f2(g.fdp));
+    const run=g.fired||g.st==='crank', ph=g.st==='prep'?g.vps.ph:0;
+    set('fu_en','ENGINE '+g.name);set('fu_hdr',f2(S.gasHdr)+' bar');set('fu_fdp','dp '+f2(g.fdp||0));
     set('fu_kgh',f0(g.flow)+' kg/h');set('fu_nm3',f0(g.flow/RHO)+' Nm³/h');set('fu_tot',f1(g.totKg/1000)+' t');
     set('fu_peng',f2(g.gasEng)+' bar');set('fu_inj',f1(g.inj)+' ms');set('fu_pcv',f0(g.pcv)+' µs');set('fu_igt',g.fired?'16 °BTDC':'—');
     set('fu_rpm',f0(g.rpm)+' rpm');set('fu_kw',f0(g.P)+' kW');set('fu_eff',g.flow>300?f1(g.P/(g.flow/3600*LHV*1000)*100)+' %':'—');
     set('fu_mn','80.2');set('fu_lhv',LHV.toFixed(1)+' MJ/kg');set('fu_rho',RHO.toFixed(2)+' kg/Nm³');
-    const ph=g.st==='prep'?g.vps.ph:0;
     set('fu_vph',['Idle','1 · Pressurize interspace','2 · Monitor pressure decay'][ph]);
     set('fu_isp',f2(g.st==='prep'?g.vps.p:(run?g.gasEng+2.6:0))+' bar');set('fu_vres',g.vps.res);
     attr('fu_vres','class','val'+(g.vps.res==='FAILED'?' st-alm':''));
     set('fu_vbar',g.st==='prep'&&ph===2?`t = ${f0(g.stT-6)} s`:'');
-    tog('fu_s1','open',run||(g.st==='prep'&&ph===1));tog('fu_s2','open',run);tog('fu_reg','open',run);tog('fu_vent','open',!run&&!(g.st==='prep'));
-    tog('fu_l2','off',!(run||(g.st==='prep'&&g.vps.p>0.5)));tog('fu_l3','off',!run);tog('fu_lv','off',true);
+    tog('fu_s1','open',run||(g.st==='prep'&&ph===1));tog('fu_s2','open',run);tog('fu_reg','open',run);tog('fu_vent','open',!run&&g.st!=='prep');
+    fl('fu_l1',run||g.st==='prep');fl('fu_l2',run||(g.st==='prep'&&g.vps.p>0.5));fl('fu_l3',run);tog('fu_lv','off',true);
   }else if(sub==='lube'){
     set('lu_en','ENGINE '+g.name);set('lu_p',f2(g.lo_p)+' bar');set('lu_t',f1(g.lo_t)+' °C');set('lu_cc',f1(g.ccp)+' mbar');
     set('lu_rpm',f0(g.rpm)+' rpm');set('lu_lvl',f0(g.sump)+' mm');set('lu_tc',f1(g.lo_t-1.5)+' °C');
     set('lu_tv',f0(clamp((g.lo_t-50)*5,0,100))+' %');set('lu_dp','dp '+f2(g.lo_dp));
     attr('lu_dp','class','val'+(g.lo_dp>1?' st-alm':''));attr('lu_p','class','val'+(g.rpm>500&&g.lo_p<4?' st-alm':''));
-    const mp=g.rpm>300, pp=['stopped','prep','shd'].includes(g.st)||g.rpm<=300;
+    const mp=g.rpm>300, pp=!mp;
     tog('lu_mp','on',mp);tog('lu_pp','on',pp);
-    ['lu_l1','lu_l2','lu_l3','lu_l4','lu_l5'].forEach(id=>tog(id,'off',!mp&&!pp));tog('lu_l6','off',!pp);tog('lu_l7','off',!pp);tog('lu_l1','off',!mp);tog('lu_l2','off',!mp);
+    fl('lu_l1',mp);fl('lu_l2',mp);['lu_l3','lu_l4','lu_l5'].forEach(id=>fl(id,mp||pp));fl('lu_l6',pp);fl('lu_l7',pp);
   }else if(sub==='cool'){
     set('co_en','ENGINE '+g.name);
     for(let k=0;k<5;k++){const fail=g.f.fan&&(k===2||k===3);attr('co_f'+k,'class','fan'+(fail?' fail':(g.fan>3?' on':'')))}
@@ -928,27 +1242,27 @@ function rGenset(){
     set('co_pre',g.pre?'ON':'OFF');set('co_amb',f1(S.amb)+' °C');
     attr('co_hto','class','val'+(g.fired&&g.ht_out>98?' st-alm':''));
     tog('co_hp','on',g.rpm>300);tog('co_lp','on',g.rpm>300);
-    ['co_h1','co_h2','co_h3','co_h4','co_h5','co_l1','co_l2','co_l3','co_l4','co_l5'].forEach(id=>tog(id,'off',g.rpm<300));
+    ['co_h1','co_h2','co_h3','co_h4','co_h5','co_l1','co_l2','co_l3','co_l4','co_l5'].forEach(id=>fl(id,g.rpm>=300));
   }else if(sub==='exh'){
     set('ex_en','ENGINE '+g.name);
     set('ex_hpB',f0(g.tc[1])+' rpm');set('ex_lpB',f0(g.tc[0])+' rpm');set('ex_hpA',f0(g.tc[3])+' rpm');set('ex_lpA',f0(g.tc[2])+' rpm');
     set('ex_tiB',f0(g.tInB)+' °C');set('ex_tiA',f0(g.tInA)+' °C');set('ex_toB',f0(g.tOutB)+' °C');set('ex_toA',f0(g.tOutA)+' °C');
-    set('ex_avB',f0(g.avgB)+' °C');set('ex_avA',f0(g.avgA)+' °C');set('ex_cap',f2(g.ca_p)+' bar');set('ex_cat',f1(g.ca_t)+' °C');
-    set('ex_rpm',f0(g.rpm)+' rpm');set('ex_kw',f0(g.P)+' kW');set('ex_nox',f0(g.nox)+' ppm');set('ex_o2',f1(g.o2)+' %');set('ex_avg',f0(g.exhAvg)+' °C');
+    set('ex_avB',f0(g.avgB||0)+' °C');set('ex_avA',f0(g.avgA||0)+' °C');set('ex_cap',f2(g.ca_p)+' bar');set('ex_cat',f1(g.ca_t)+' °C');
+    set('ex_rpm',f0(g.rpm)+' rpm');set('ex_kw',f0(g.P)+' kW');set('ex_nox',f0(g.nox)+' ppm');set('ex_o2',f1(g.o2)+' %');set('ex_avg',f0(g.exhAvg||0)+' °C');
     set('ex_amb',f1(S.amb)+' °C');set('ex_rh',f0(S.rh)+' %');set('ex_baro',f0(S.baro)+' mbar');set('ex_air',f1(S.air)+' bar');
-    tog('ex_a','off',!g.fired);tog('ex_b','off',!g.fired);
+    fl('ex_a',g.fired);fl('ex_b',g.fired);
   }else if(sub==='cyl'){
-    const m=MET[S.metric], arr=g[S.metric], avg=g.exhAvg;
+    const m=MET[S.metric],arr=g[S.metric],avg=g.exhAvg||0;
     for(let i=0;i<16;i++){
-      const v=arr[i], pct=clamp(v/m.max*100,0,100);
+      const v=arr[i],pct=clamp(v/m.max*100,0,100);
       const lv=m.lim.length?(v>=m.lim[1][0]?'a':v>=m.lim[0][0]?'w':''):'';
       attr('br'+i,'style',`height:${pct.toFixed(1)}%`);attr('br'+i,'class',lv);
       set('tv'+i,S.metric==='ign'?f1(v):f0(v));attr('tv'+i,'class',lv);
       let w='';
       if(S.metric==='exh'){const d=v-avg;w=(d>=0?'+':'')+f0(d);attr('tw'+i,'class',Math.abs(d)>60&&g.fired?'a':'')}
-      else if(S.metric==='pk'){w=g.fired&&!(g.f.misfire===i)?'OK':g.fired?'MISS':'—';attr('tw'+i,'class',w==='MISS'?'a':'')}
+      else if(S.metric==='pk'){w=g.fired&&g.f.misfire!==i?'OK':g.fired?'MISS':'—';attr('tw'+i,'class',w==='MISS'?'a':'')}
       else if(S.metric==='kn'){w=g.fired?f1(g.ignT[i]):'—';attr('tw'+i,'class',g.fired&&g.ignT[i]<16?'w':'')}
-      else {w=g.f.misfire===i?'OPEN':g.fired?'OK':'—';attr('tw'+i,'class',w==='OPEN'?'a':'')}
+      else{w=g.f.misfire===i?'OPEN':g.fired?'OK':'—';attr('tw'+i,'class',w==='OPEN'?'a':'')}
       set('tw'+i,w);
     }
   }
@@ -960,90 +1274,104 @@ function rEvents(){
   if(S.evFilter==='active') L=L.filter(e=>e.act||!e.ack);
   else if(S.evFilter!=='all') L=L.filter(e=>e.tag===S.evFilter);
   const shown=L.slice(0,250);
-  $('evList').innerHTML=shown.length?shown.map(e=>{
-    const c=!e.ack?'e-un':(e.kind==='alm'||e.kind==='shd')&&e.act?'e-ak':e.kind==='evt'?'e-evt':'e-clr';
-    return `<div class="ev ${c}"><span class="tm">${clock(e.t,true)}</span><span class="tg">${e.tag}</span><span class="tx">${e.txt}</span>${!e.ack?`<button type="button" class="btn" data-ack="${e.id}">ACK</button>`:'<span></span>'}</div>`;
-  }).join(''):`<p class="hint" style="padding:10px 0">Нет записей для этого фильтра.</p>`;
+  $('evList').innerHTML=shown.length?shown.map(e=>`<div class="ev ${evCls(e)}"><span class="tm">${clock(e.t,true)}</span><span class="tg">${e.tag}</span><span class="tx">${e.txt}</span>${!e.ack?`<button type="button" class="btn" data-ack="${e.id}">ACK</button>`:'<span></span>'}</div>`).join(''):`<p class="hint" style="padding:10px 0">Нет записей для этого фильтра.</p>`;
   $('evCnt').textContent=`${L.length} records`+(L.length>250?' · showing last 250':'');
 }
 function rInstr(){
   const g=S.g[S.sel];
-  [['sov','SOV-2 not tight'],['filter','LO filter clogging'],['fan','Fans R3, R4'],['comm','Relay link']].forEach(([k])=>{
-    const b=$('ff_'+k);if(!b)return;const on=g.f[k];b.setAttribute('aria-pressed',String(on));const t=on?'Active · clear':'Inject';if(b.textContent!==t)b.textContent=t;
-  });
+  ['sov','filter','fan','comm'].forEach(k=>{const b=$('ff_'+k);if(!b)return;const on=g.f[k];b.setAttribute('aria-pressed',String(on));const t=on?'Active · clear':'Inject';if(b.textContent!==t)b.textContent=t});
   set('ambv',f1(S.amb)+' °C');
 }
 
 /* ======================= INPUT ======================= */
+function selectGen(i){
+  S.sel=(i+NG)%NG; const g=S.g[S.sel];
+  $('in_pset').value=g.pSet;$('in_qset').value=g.qSet;
+  if(S.view==='genset'||S.view==='instr') build(); else render();
+}
 function armOrRun(key,fn){
   const now=performance.now();
   if(S.arm===key&&now-S.armT<3000){S.arm=null;fn()}else{S.arm=key;S.armT=now}
   render();
 }
 function onClick(e){
-  const t=e.target.closest('[data-cmd],[data-view],[data-open],[data-sel],[data-sub],[data-spd],[data-fd],[data-tie],[data-evf],[data-ack],[data-met],[data-fault],[data-arm],[data-chip]');
+  audioInit();
+  const t=e.target.closest('[data-cmd],[data-view],[data-sel],[data-sub],[data-spd],[data-fd],[data-tie],[data-evf],[data-ack],[data-met],[data-fault],[data-arm]');
   if(!t) return;
-  const d=t.dataset, g=d.g!==undefined?S.g[+d.g]:S.g[S.sel];
-  if(d.view){S.view=d.view;build();return}
-  if(d.chip!==undefined){S.sel=+d.chip;S.view='genset';build();return}
-  if(d.open!==undefined){S.sel=+d.open;S.view='genset';S.sub='control';build();return}
-  if(d.sel!==undefined){S.sel=+d.sel;build();return}
+  if(t.tagName==='BUTTON'||t.getAttribute('role')==='button') sfx('click');
+  const d=t.dataset, g=S.g[S.sel];
+  if(d.view){S.view=d.view;if(window.matchMedia('(max-width:760px)').matches){$('dock').classList.remove('open');$('b_dock').setAttribute('aria-expanded','false')}build();return}
+  if(d.arm){
+    if(d.arm==='plantes') armOrRun('plantes',()=>{S.g.forEach(x=>{if(x.st!=='stopped')trip(x,'Plant emergency stop')});addEvent('PLANT','Plant emergency stop by operator','evt')});
+    else if(d.arm==='resetsim') armOrRun('resetsim',()=>{initScenario();selectGen(S.sel);build()});
+    else if(d.arm==='es') armOrRun('es',()=>{if(g.st!=='stopped')trip(g,'Emergency stop by operator')});
+    else if(d.arm.startsWith('esc')){const k=+d.arm.slice(3);if(S.sel!==k)S.sel=k;armOrRun(d.arm,()=>{const x=S.g[k];if(x.st!=='stopped')trip(x,'Emergency stop at panel')});selectGen(k)}
+    return;
+  }
+  if(d.sel!==undefined){selectGen(+d.sel);return}
   if(d.sub){S.sub=d.sub;build();return}
   if(d.met){S.metric=d.met;build();return}
   if(d.evf){S.evFilter=d.evf;build();return}
   if(d.spd){S.speed=+d.spd;S.pause=false;render();return}
-  if(d.fd!==undefined){const k=+d.fd;S.fd[k]=!S.fd[k];addEvent('PLANT',`Feeder F${k+1} CB ${S.fd[k]?'closed':'opened'} by operator`,'evt');render();return}
-  if(d.tie){S.tie=!S.tie;addEvent('PLANT',`Bus tie CB ${S.tie?'closed':'opened'} by operator`,'evt');render();return}
+  if(d.fd!==undefined){const k=+d.fd;S.fd[k]=!S.fd[k];sfx('cb');addEvent('PLANT',`Feeder F${k+1} CB ${S.fd[k]?'closed':'opened'} by operator`,'evt');render();return}
+  if(d.tie){S.tie=!S.tie;sfx('cb');addEvent('PLANT',`Bus tie CB ${S.tie?'closed':'opened'} by operator`,'evt');render();return}
   if(d.ack){const ev=S.ev.find(x=>x.id===+d.ack);if(ev){ev.ack=true;S.evVer++}render();return}
   if(d.fault){const k=d.fault;g.f[k]=!g.f[k];addEvent(g.name,`Instructor: fault "${k}" ${g.f[k]?'injected':'cleared'}`,'evt');if(k==='sov'&&!g.f.sov)g.vps.res='—';render();return}
-  if(d.arm){
-    if(d.arm==='plantes') armOrRun('plantes',()=>{S.g.forEach(x=>{if(x.st!=='stopped')trip(x,'Plant emergency stop')});addEvent('PLANT','Plant emergency stop by operator','evt')});
-    else if(d.arm==='resetsim') armOrRun('resetsim',()=>{initScenario();build()});
-    else if(d.arm==='es') armOrRun('es',()=>{const x=S.g[S.sel];if(x.st!=='stopped')trip(x,'Emergency stop by operator')});
-    return;
-  }
   switch(d.cmd){
     case 'start':cmdStart(g);break;
     case 'stop':cmdStop(g);break;
     case 'reset':cmdReset(g);break;
     case 'auto':g.mode='auto';addEvent(g.name,'Load control: Auto (plant)','evt');break;
-    case 'manual':g.mode='manual';g.pSet=Math.round(Math.max(1000,g.P||g.pSet)/100)*100;const ps=$('in_pset');if(ps)ps.value=g.pSet;addEvent(g.name,'Load control: Manual','evt');break;
+    case 'manual':g.mode='manual';g.pSet=Math.round(Math.max(1000,g.P||g.pSet)/100)*100;$('in_pset').value=g.pSet;addEvent(g.name,'Load control: Manual','evt');break;
     case 'flush':if(g.lo_dp>0.5||g.f.filter){g.lo_dp=0.35;g.f.filter=false;addEvent(g.name,'LO filter backflush done, clean element in service','evt')}else addEvent(g.name,'LO filter backflush: not required','evt');break;
     case 'ackall':S.ev.forEach(x=>x.ack=true);S.evVer++;break;
     case 'pause':S.pause=!S.pause;break;
+    case 'prev':selectGen(S.sel-1);return;
+    case 'next':selectGen(S.sel+1);return;
+    case 'dock':{const dk=$('dock');dk.classList.toggle('open');const o=dk.classList.contains('open');t.setAttribute('aria-expanded',String(o));t.textContent=o?'▾':'▴';break}
+    case 'mute':SND.on=!SND.on;break;
     case 'clearf':g.f={knock:-1,misfire:-1,sov:false,filter:false,fan:false,comm:false};addEvent(g.name,'Instructor: all faults cleared','evt');build();return;
   }
   render();
 }
 function onInput(e){
-  const t=e.target, g=S.g[S.sel];
-  if(t.id==='plantSet'){S.plantSet=+t.value;set('psv',S.plantSet+' MW')}
+  const t=e.target,g=S.g[S.sel];
+  if(t.id==='plantSet'){S.plantSet=+t.value}
   else if(t.id==='in_pset'){g.pSet=+t.value}
   else if(t.id==='in_qset'){g.qSet=+t.value}
   else if(t.id==='in_amb'){S.amb=+t.value}
+  else if(t.id==='in_vol'){audioInit();SND.vol=+t.value/100}
   render();
 }
 function onChange(e){
-  const t=e.target, g=S.g[S.sel];
+  const t=e.target,g=S.g[S.sel];
   if(t.id==='plantSet') addEvent('PLANT',`Plant set-point changed to ${S.plantSet} MW`,'evt');
+  if(t.id==='in_pset') addEvent(g.name,`P set-point ${g.pSet} kW`,'evt');
+  if(t.dataset&&t.dataset.snd){SND.cat[t.dataset.snd]=t.checked}
   if(t.id==='f_knock'||t.id==='f_mis'){
-    const v=+t.value, k=t.id==='f_knock'?'knock':'misfire';
+    const v=+t.value,k=t.id==='f_knock'?'knock':'misfire';
     g.f[k]=v;addEvent(g.name,`Instructor: ${k==='knock'?'knock':'ignition fault'} ${v<0?'cleared':'on cyl '+CYL[v]}`,'evt');
   }
 }
 function boot(){
-  $('chips').innerHTML=S.g.map((g,i)=>`<button type="button" id="chip${i}" class="chip" data-chip="${i}" aria-label="Open ${g.name}"><i></i>${g.name}</button>`).join('');
+  $('gpick').innerHTML=S.g.map((g,i)=>`<button type="button" id="gp${i}b" data-sel="${i}" aria-label="Select ${g.name}"><span>${g.name}</span><i></i></button>`).join('');
+  $('sccats').innerHTML=Object.keys(SND.cat).map(k=>`<label><input type="checkbox" data-snd="${k}" checked> ${SND.names[k]}</label>`).join('');
+  S.view='hall';
   initScenario();
+  $('plantSet').value=S.plantSet;$('in_pset').value=S.g[0].pSet;$('in_qset').value=S.g[0].qSet;
   document.addEventListener('click',onClick);
   document.addEventListener('input',onInput);
   document.addEventListener('change',onChange);
+  document.addEventListener('pointerdown',audioInit,{once:true});
   document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t instanceof SVGElement&&t.getAttribute('role')==='button'){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+  document.addEventListener('visibilitychange',()=>{if(!SND.ctx)return;if(document.hidden)SND.ctx.suspend().catch(()=>{});else SND.ctx.resume().catch(()=>{})});
   build();
-  let last=performance.now(), lastR=0;
+  let last=performance.now(),lastR=0;
   function frame(now){
-    const real=Math.min(0.25,(now-last)/1000); last=now;
+    const real=Math.min(0.25,(now-last)/1000);last=now;
     if(!S.pause){let sim=real*S.speed;while(sim>1e-6){const d=Math.min(0.5,sim);step(d);sim-=d}}
-    if(now-lastR>220){render();lastR=now}
+    if(now-lastR>200){render();lastR=now}
+    soundTick(now,S.unShd,S.unAlm);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

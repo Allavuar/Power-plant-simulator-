@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPP-160 Operator Trainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: ISA-101-style operator console. Grey canvas, colour is reserved for
+   process media (gas, oil, HT/LT water, exhaust, air) and for state (run / alarm). */
+:root{
+  --bg:#d5d9db; --panel:#e6e9ea; --panel2:#f0f2f2; --ink:#1b2227; --muted:#56626b; --line:#8a959c;
+  --val:#f8f9f9; --accent:#285d8c; --hdr:#262c31; --hdrfg:#e8edf0; --hdrmut:#9aa7b0;
+  --gas:#a07f0c; --oil:#7b4a22; --ht:#b84a24; --lt:#2a66a3; --exh:#76674b; --air:#4c8ba6;
+  --ok:#2c7a4b; --okbg:#cfe4d6; --warn:#b67c00; --warnbg:#f3e3bd; --alm:#c42626; --almbg:#f6d3d0; --ack:#1f5dab;
+  --f-ui:"Barlow Semi Condensed",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#181c20; --panel:#21272c; --panel2:#2a3137; --ink:#dde3e7; --muted:#93a0aa; --line:#56636d;
+  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4;
+  --gas:#d6b03c; --oil:#b8814c; --ht:#e2774f; --lt:#5f9ddb; --exh:#b49a68; --air:#7bbbd4;
+  --ok:#4bb072; --okbg:#1f3a2a; --warn:#e3aa2f; --warnbg:#3d311a; --alm:#f05a55; --almbg:#45201f; --ack:#6ea7ff;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#181c20; --panel:#21272c; --panel2:#2a3137; --ink:#dde3e7; --muted:#93a0aa; --line:#56636d;
+  --val:#11151a; --accent:#6ea7da; --hdr:#0f1215; --hdrfg:#e8edf0; --hdrmut:#8d9aa4;
+  --gas:#d6b03c; --oil:#b8814c; --ht:#e2774f; --lt:#5f9ddb; --exh:#b49a68; --air:#7bbbd4;
+  --ok:#4bb072; --okbg:#1f3a2a; --warn:#e3aa2f; --warnbg:#3d311a; --alm:#f05a55; --almbg:#45201f; --ack:#6ea7ff;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.35 var(--f-ui)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--hdr)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num,output,.v{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--hdr);color:var(--hdrfg)}
+.top-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding-block:10px 8px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand b{font:700 19px/1 var(--f-ui);letter-spacing:.04em}
+.brand span{display:block;font-size:12.5px;color:var(--hdrmut);letter-spacing:.03em;margin-top:3px}
+.kpis{display:flex;flex-wrap:wrap;gap:4px 18px}
+.kpi{display:flex;flex-direction:column}
+.kpi label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--hdrmut)}
+.kpi output{font-size:18px;font-weight:500}
+.kpi u{text-decoration:none;font-size:12px;color:var(--hdrmut);margin-left:3px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid #47515a;background:#2f363c;color:var(--hdrfg);border-radius:3px;min-width:42px;height:30px;padding:0 6px;font:600 13px var(--f-ui);display:flex;align-items:center;gap:5px;cursor:pointer}
+.chip i{width:9px;height:9px;border-radius:50%;background:#5c666e;flex:none}
+.chip.s-run i{background:#47b06f}.chip.s-trans i{background:#e0a72c}.chip.s-shd i{background:#ef5350}
+.chip.sel{border-color:var(--hdrfg)}
+.chip.blink{animation:blink 1s steps(2,start) infinite;border-color:#ef5350}
+@keyframes blink{50%{background:#5a2422}}
+.clock{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.clock output{font-size:14px;color:var(--hdrfg)}
+.seg{display:flex;border:1px solid #47515a;border-radius:3px;overflow:hidden}
+.seg button{background:#2f363c;border:0;color:var(--hdrfg);height:30px;min-width:40px;padding:0 8px;cursor:pointer;font:600 13px var(--f-ui)}
+.seg button+button{border-left:1px solid #47515a}
+.seg button[aria-pressed="true"]{background:var(--hdrfg);color:var(--hdr)}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-top:1px solid #353d44}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{background:none;border:0;color:var(--hdrmut);font:600 14.5px var(--f-ui);letter-spacing:.04em;text-transform:uppercase;padding:9px 12px 8px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-current="page"]{color:var(--hdrfg);border-bottom-color:var(--hdrfg)}
+.almbar{display:flex;align-items:center;gap:10px;min-height:34px;padding-block:4px;background:var(--panel2);color:var(--ink);border-bottom:1px solid var(--line);font-size:14px}
+.almbar.un{background:var(--almbg)}
+.almbar .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.almbar .t b{font-family:var(--f-num);font-weight:500;margin-right:8px}
+.almbar.un .t{color:var(--alm);font-weight:600}
+.almbar .cnt{font-family:var(--f-num);font-size:13px;color:var(--muted);white-space:nowrap}
+
+/* page */
+main{padding-block:14px 40px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.span-all{grid-column:1/-1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;min-width:0}
+.ph{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:8px}
+h2,h3{margin:0;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
+h2{font-size:15px}h3{font-size:13.5px;color:var(--muted);margin:10px 0 6px}
+h3:first-child{margin-top:0}
+.hint{font-size:13.5px;color:var(--muted);max-width:68ch}
+.svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+svg.mimic{display:block;width:100%;min-width:660px;height:auto}
+svg text{fill:var(--ink);font-family:var(--f-ui)}
+svg .lbl{fill:var(--muted);font-size:13px;font-weight:500}
+svg .ttl{font-size:14px;font-weight:700;letter-spacing:.05em}
+svg .val{font-family:var(--f-num);font-size:13px}
+svg .vbox{fill:var(--val);stroke:var(--line);stroke-width:1}
+svg .box{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4}
+svg .eng{fill:var(--panel2);stroke:var(--ink);stroke-width:1.5}
+svg .bus{stroke:var(--line);stroke-width:5}
+svg .bus.on{stroke:var(--ink)}
+svg .wire{stroke:var(--line);stroke-width:2}
+svg .wire.on{stroke:var(--ink);stroke-width:3}
+svg .cb{fill:var(--panel2);stroke:var(--ink);stroke-width:2}
+svg .cb.on{fill:var(--ink)}
+svg .gen{fill:var(--panel2);stroke:var(--ink);stroke-width:2}
+svg .gen.run{fill:var(--okbg);stroke:var(--ok);stroke-width:3}
+svg .gen.trans{fill:var(--warnbg);stroke:var(--warn);stroke-dasharray:5 3}
+svg .gen.shd{fill:var(--almbg);stroke:var(--alm);stroke-width:3}
+svg .tr{fill:none;stroke:var(--ink);stroke-width:2}
+svg .clk{cursor:pointer}
+svg .clk:hover rect,svg .clk:hover circle{stroke:var(--accent)}
+svg .pipe{fill:none;stroke-width:4;stroke-linejoin:round}
+svg .pipe.off{stroke:var(--line)!important;stroke-dasharray:6 5;stroke-width:3}
+svg .gas{stroke:var(--gas)} svg .oil{stroke:var(--oil)} svg .htw{stroke:var(--ht)} svg .ltw{stroke:var(--lt)}
+svg .exg{stroke:var(--exh)} svg .air{stroke:var(--air)}
+svg .vlv{fill:var(--panel2);stroke:var(--ink);stroke-width:1.6}
+svg .vlv.open{fill:var(--ok)}
+svg .pmp{fill:var(--panel2);stroke:var(--ink);stroke-width:1.6}
+svg .pmp.on{fill:var(--ok)}
+svg .hx{fill:var(--panel2);stroke:var(--ink);stroke-width:1.5}
+svg .fan .blade{fill:var(--muted)}
+svg .fan circle{fill:var(--panel2);stroke:var(--ink);stroke-width:1.5}
+svg .fan.on .blade{fill:var(--ok)}
+svg .fan.fail circle{stroke:var(--alm);stroke-width:3}
+svg .fan.fail .blade{fill:var(--alm)}
+svg .fan .rot{transform-box:fill-box;transform-origin:center}
+svg .fan.on .rot{animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+svg .st-alm{fill:var(--alm)!important}
+@media (prefers-reduced-motion:reduce){svg .fan.on .rot,.chip.blink{animation:none}}
+
+/* controls */
+.btn{font:600 14px var(--f-ui);letter-spacing:.03em;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:3px;cursor:pointer;touch-action:manipulation}
+.btn:hover{border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.es{background:var(--alm);border-color:var(--alm);color:#fff}
+.btn.armed{outline:3px solid var(--warn);outline-offset:1px}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13.5px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.subnav .btn{min-height:36px}
+.gsel{display:flex;flex-wrap:wrap;gap:4px}
+.gsel .btn{min-width:44px;padding:0 8px}
+.ghead{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:10px}
+.ghead .big{font:700 24px var(--f-ui);letter-spacing:.04em}
+.pill{display:inline-block;font:600 12.5px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:2px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.pill.s-run{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.pill.s-trans{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
+.pill.s-shd{background:var(--almbg);border-color:var(--alm);color:var(--alm)}
+.slider{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:8px 0}
+.slider label{font-size:13.5px;color:var(--muted)}
+.slider output{font-size:14px}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent);height:30px}
+
+/* overview cards */
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr))}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.card.s-shd{border-color:var(--alm)}
+.cardh{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.lnk{background:none;border:0;padding:0;font:700 18px var(--f-ui);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:13.5px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.trend{width:100%;height:auto;display:block}
+.trend .tl{fill:none;stroke:var(--accent);stroke-width:2}
+.trend .ts{stroke:var(--muted);stroke-dasharray:4 4;stroke-width:1}
+.trend .gr{stroke:var(--line);stroke-width:.5}
+
+/* control page */
+.conds{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.conds li{display:flex;gap:8px;align-items:center;font-size:14px}
+.conds li::before{content:"";width:13px;height:13px;flex:none;border:1.5px solid var(--line);background:var(--panel2);border-radius:2px}
+.conds li.ok::before{background:var(--ok);border-color:var(--ok)}
+.conds li.bad::before{background:var(--alm);border-color:var(--alm)}
+.conds li small{color:var(--muted);margin-left:auto;font-size:12px}
+.seq{list-style:none;margin:0;padding:0 0 0 4px;display:grid;gap:3px;counter-reset:s}
+.seq li{position:relative;padding:5px 8px 5px 26px;border-left:2px solid var(--line);font-size:14px;color:var(--muted)}
+.seq li::before{content:"";position:absolute;left:-7px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line)}
+.seq li.cur{color:var(--ink);font-weight:700;background:var(--panel2)}
+.seq li.cur::before{background:var(--ok);border-color:var(--ok)}
+.seq li.cur.shd::before{background:var(--alm);border-color:var(--alm)}
+.seq li.done::before{background:var(--line)}
+.meas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.meas div{display:flex;flex-direction:column;border-bottom:1px solid var(--line);padding-bottom:3px;min-width:0}
+.meas label{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.meas b{font:500 17px var(--f-num);font-variant-numeric:tabular-nums}
+.meas b u{text-decoration:none;font:400 12px var(--f-ui);color:var(--muted);margin-left:4px}
+.pbar{position:relative;height:16px;background:var(--val);border:1px solid var(--line);margin:10px 0 2px}
+.pbar i{position:absolute;inset:0 auto 0 0;background:var(--ok);width:0}
+.pbar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn);left:100%}
+.pbar-l{display:flex;justify-content:space-between;font:12px var(--f-num);color:var(--muted)}
+.box2{border:1px dashed var(--line);padding:8px 10px;margin-top:10px;font-size:14px}
+.box2 dl{margin:4px 0 0}
+
+/* cylinders */
+.cchart{position:relative;height:260px;margin:8px 0 4px 44px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cchart .bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:3%;padding:0 6px}
+.cchart .grp{flex:1;display:flex;align-items:flex-end;gap:5%;height:100%}
+.cchart .bar{flex:1;height:100%;display:flex;align-items:flex-end;position:relative}
+.cchart .bar i{display:block;width:100%;background:var(--accent);opacity:.85;min-height:1px}
+.cchart .bar i.w{background:var(--warn);opacity:1}
+.cchart .bar i.a{background:var(--alm);opacity:1}
+.cchart .ax{position:absolute;left:-44px;width:40px;text-align:right;font:11.5px var(--f-num);color:var(--muted);transform:translateY(50%)}
+.cchart .gl{position:absolute;left:0;right:0;border-top:1px dotted var(--line)}
+.cchart .lim{position:absolute;left:0;right:0;border-top:2px dashed var(--warn)}
+.cchart .lim.s{border-top:2px solid var(--alm)}
+.cchart .lim span{position:absolute;right:2px;top:-17px;font:11.5px var(--f-num);color:var(--muted);background:var(--panel)}
+.cnames{display:flex;gap:3%;margin-left:44px;padding:0 6px}
+.cnames .grp{flex:1;display:flex;gap:5%}
+.cnames span{flex:1;text-align:center;font:11px var(--f-num);color:var(--muted)}
+.tblw{overflow-x:auto}
+table.ct{border-collapse:collapse;font:12.5px var(--f-num);font-variant-numeric:tabular-nums;min-width:640px;width:100%}
+table.ct th,table.ct td{border:1px solid var(--line);padding:3px 4px;text-align:right}
+table.ct th{font:600 12px var(--f-ui);color:var(--muted);text-align:center}
+table.ct td.a{color:var(--alm);font-weight:600}
+table.ct td.w{color:var(--warn);font-weight:600}
+
+/* events */
+.evtool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.evlist{display:grid;font-size:14px;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:minmax(0,190px) 64px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:5px 4px;border-bottom:1px solid var(--line)}
+.ev .tm{font-family:var(--f-num);font-size:12.5px;color:var(--muted)}
+.ev .tg{font-family:var(--f-num);font-size:12.5px}
+.ev .tx{min-width:0;overflow-wrap:anywhere}
+.ev.e-evt .tx{color:var(--ok)}
+.ev.e-un{background:var(--almbg)}.ev.e-un .tx,.ev.e-un .tg{color:var(--alm);font-weight:600}
+.ev.e-ak .tx,.ev.e-ak .tg{color:var(--ack)}
+.ev.e-clr .tx{color:var(--muted)}
+.ev .btn{min-height:28px;padding:0 8px;font-size:12px}
+@media (max-width:620px){.ev{grid-template-columns:auto minmax(0,1fr) auto}.ev .tm{grid-column:1/-1}}
+@media (max-width:700px){.top{position:static}.chips{width:100%;flex-wrap:nowrap}.chip{flex:1;min-width:0;padding:0 4px;justify-content:center}.clock{margin-left:0}.top-in{gap:8px 16px}}
+
+/* instructor */
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.frow p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.frow b{font-size:14.5px}
+select.inp{min-height:38px;border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:0 8px;font-family:var(--f-num)}
+ol.scn{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px;max-width:70ch}
+ol.scn b{font-weight:600}
+.foot{margin-top:18px;font-size:12.5px;color:var(--muted);max-width:80ch}
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 22h4l3-10 4 14 3-9 2 5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <div><b>GPP-160</b><span>Operator trainer · 8 × 20 MW · 35 kV</span></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><label>Plant P</label><div><output id="hP">0.0</output><u>MW</u></div></div>
+      <div class="kpi"><label>Plant Q</label><div><output id="hQ">0.0</output><u>MVAr</u></div></div>
+      <div class="kpi"><label>Export</label><div><output id="hE">0.0</output><u>MW</u></div></div>
+      <div class="kpi"><label>Grid f</label><div><output id="hF">50.00</output><u>Hz</u></div></div>
+      <div class="kpi"><label>Ambient</label><div><output id="hA">9.7</output><u>°C</u></div></div>
+    </div>
+    <div class="chips" id="chips" aria-label="Genset status"></div>
+    <div class="clock">
+      <output id="hClock">--</output>
+      <div class="seg" role="group" aria-label="Simulation speed">
+        <button type="button" id="spd0" data-cmd="pause" aria-label="Pause">II</button>
+        <button type="button" id="spd1" data-spd="1">×1</button>
+        <button type="button" id="spd10" data-spd="10">×10</button>
+        <button type="button" id="spd60" data-spd="60">×60</button>
+      </div>
+    </div>
+  </div>
+  <nav class="wrap tabs" aria-label="Screens">
+    <button type="button" data-view="overview">Overview</button>
+    <button type="button" data-view="genset">Genset</button>
+    <button type="button" data-view="events">Event log</button>
+    <button type="button" data-view="instr">Instructor</button>
+  </nav>
+  <div class="wrap almbar" id="almbar">
+    <div class="t" id="almTxt">No active alarms</div>
+    <span class="cnt" id="almCnt"></span>
+    <button type="button" class="btn sm" data-cmd="ackall">ACK all</button>
+  </div>
+</header>
+<main class="wrap" id="view"></main>
+
+<script>
+"use strict";
+/* ======================= MODEL ======================= */
+const PN=20000, UN=35, NG=8, RHO=0.76, LHV=46.9;
+const CYL=Array.from({length:16},(_,i)=>(i<8?'A':'B')+(i%8+1));
+const ST={stopped:'Stopped',prep:'Pre-start',crank:'Cranking',idle:'Idle',sync:'Synchronizing',load:'Loading',run:'Running',unload:'Unloading',cool:'TC cooldown',shd:'Shutdown'};
+const FIRED=new Set(['idle','sync','load','run','unload','cool']);
+const T0=Date.UTC(2026,10,7,4,30,0); // 09:30 local (UTC+5)
+const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lag=(x,t,dt,tau)=>x+(t-x)*(1-Math.exp(-dt/Math.max(tau,.01)));
+const f0=x=>String(Math.round(x)), f1=x=>(+x).toFixed(1), f2=x=>(+x).toFixed(2);
+
+function mkGen(i){
+  return {i,name:'G'+(i+1),sec:i<4?0:1,mode:'auto',st:'stopped',stT:0,cb:false,
+    pSet:18000,qSet:0,tgt:0,pmax:PN,P:0,Q:0,rpm:0,l:0,fired:false,
+    ht_in:59,ht_out:60,lt:22,htv:0,ltv:0,fan:0,exc:0,pre:true,
+    lo_p:0.8,lo_t:52,lo_dp:0.28,sump:262+rnd(-3,3),ccp:-1,
+    gasEng:0,flow:0,totKg:520000+i*8813,inj:0,pcv:0,
+    ca_p:0,ca_t:20,tc:[0,0,0,0],tInA:60,tInB:60,tOutA:40,tOutB:40,nox:0,o2:20.9,
+    exh:Array(16).fill(55),pk:Array(16).fill(0),kn:Array(16).fill(0),ign:Array(16).fill(0),ignT:Array(16).fill(0),
+    off:CYL.map(()=>rnd(-7,7)),poff:CYL.map(()=>rnd(-4,4)),ioff:CYL.map(()=>rnd(-3,5)),
+    u:0,freq:0,I:0,wind:[30,30,30],brgD:30,brgND:28,hrs:200+i*17.3,mwh:3300+i*61,
+    vps:{ph:0,p:0,res:'—'},vpsFail:false,misT:0,derate:1,knDer:false,noRef:false,why:'',
+    f:{knock:-1,misfire:-1,sov:false,filter:false,fan:false,comm:false},al:{}};
+}
+const S={t:0,speed:1,pause:false,amb:9.7,rh:55,baro:996,air:28,gasHdr:10,freq:50,plantSet:60,
+  tie:true,fd:[true,true,true,true],g:[],ev:[],evN:0,evVer:0,al:{},quiet:false,
+  fP:[0,0,0,0],tieP:0,aux:0,plantP:0,plantQ:0,exportP:0,hist:[],histT:0,
+  view:'overview',sel:0,sub:'control',metric:'exh',evFilter:'all',arm:null,armT:0};
+for(let i=0;i<NG;i++) S.g.push(mkGen(i));
+
+function addEvent(tag,txt,kind,key){
+  if(S.quiet) return;
+  S.ev.unshift({id:++S.evN,t:S.t,tag,txt,kind,key:key||'',ack:kind==='evt'||kind==='clr',act:kind==='alm'||kind==='shd'});
+  if(S.ev.length>800) S.ev.length=800;
+  S.evVer++;
+}
+function alarm(g,key,cond,text,sev){
+  sev=sev||'alm';
+  const a=g?g.al:S.al, tag=g?g.name:'PLANT';
+  if(cond){
+    if(!a[key]){a[key]={text,sev};addEvent(tag,(sev==='shd'?'SHD, ':'ALM, ')+text,sev,key);if(sev==='shd'&&g) trip(g,text,true);}
+  }else if(a[key]){
+    const t=a[key].text; delete a[key];
+    S.ev.forEach(e=>{if(e.tag===tag&&e.key===key&&e.act) e.act=false});
+    addEvent(tag,'Normal, '+t,'clr',key);
+  }
+}
+function trip(g,reason,fromAlarm){
+  if(g.st!=='shd'){
+    g.st='shd';g.stT=0;g.why=reason;
+    if(!fromAlarm) addEvent(g.name,'SHD, '+reason,'shd','trip');
+    if(g.cb){g.cb=false;addEvent(g.name,'Generator CB tripped','evt');}
+  }
+}
+function gridPath(sec){
+  const own=sec===0?(S.fd[0]||S.fd[1]):(S.fd[2]||S.fd[3]);
+  const oth=sec===0?(S.fd[2]||S.fd[3]):(S.fd[0]||S.fd[1]);
+  return own||(S.tie&&oth);
+}
+function startConds(g){
+  return [
+    {t:'Engine at standstill',ok:g.rpm<5,req:true},
+    {t:'HT water inlet > 50 °C',ok:g.ht_in>50,req:true},
+    {t:'LO prelube pressure > 0.5 bar',ok:g.lo_p>0.5,req:true},
+    {t:'Start air pressure > 20 bar',ok:S.air>20,req:true},
+    {t:'Gas header pressure > 8 bar',ok:S.gasHdr>8,req:true},
+    {t:'No shutdown active',ok:g.st!=='shd',req:true},
+    {t:'Valve proving not failed',ok:!g.vpsFail,req:true},
+    {t:'Protection relay link OK',ok:!g.f.comm,req:false},
+  ];
+}
+/* commands */
+function cmdStart(g){
+  if(g.st!=='stopped'){addEvent(g.name,'Start order ignored: engine not in Stopped','evt');return}
+  const bad=startConds(g).filter(c=>c.req&&!c.ok);
+  if(bad.length){addEvent(g.name,'Start blocked: '+bad.map(b=>b.t).join('; '),'evt');return}
+  g.st='prep';g.stT=0;g.vps={ph:1,p:0,res:'running'};
+  addEvent(g.name,'Start order','evt');addEvent(g.name,'Valve proving test started','evt');
+}
+function cmdStop(g){
+  if(g.st==='load'||g.st==='run'){g.st='unload';g.stT=0;addEvent(g.name,'Stop order, unloading','evt')}
+  else if(['prep','crank'].includes(g.st)){g.st='stopped';g.stT=0;g.vps.ph=0;addEvent(g.name,'Start aborted','evt')}
+  else if(['idle','sync'].includes(g.st)){g.st='cool';g.stT=0;addEvent(g.name,'Stop order, TC cooldown 60 s','evt')}
+}
+function cmdReset(g){
+  g.vpsFail=false;
+  if(g.st==='shd'){
+    const shd=Object.values(g.al).some(a=>a.sev==='shd');
+    if(shd){addEvent(g.name,'Reset refused: shutdown condition still active','evt');return}
+    g.st='stopped';g.stT=0;
+  }
+  addEvent(g.name,'Shutdown and alarm reset','evt');
+}
+function dispatch(){
+  const pool=S.g.filter(g=>g.cb&&g.mode==='auto'&&(g.st==='load'||g.st==='run'));
+  const man=S.g.filter(g=>g.cb&&g.mode==='manual').reduce((a,g)=>a+g.P,0);
+  let rest=Math.max(0,S.plantSet*1000-man);
+  pool.forEach(g=>g.tgt=0);
+  let list=pool.slice();
+  for(let k=0;k<4&&list.length&&rest>1;k++){
+    const sh=rest/list.length, nl=[];
+    for(const g of list){const add=Math.min(sh,g.pmax-g.tgt);g.tgt+=add;rest-=add;if(g.tgt<g.pmax-1) nl.push(g);}
+    list=nl;
+  }
+  S.g.forEach(g=>{if(g.mode==='manual') g.tgt=g.pSet});
+}
+
+function stepGen(g,dt){
+  g.stT+=dt;
+  let rpmT=0,tauR=6;
+  const path=gridPath(g.sec);
+  switch(g.st){
+    case 'prep':
+      if(g.stT<6){g.vps.ph=1;g.vps.p=lag(g.vps.p,9.6,dt,1.2)}
+      else if(g.stT<16){g.vps.ph=2;g.vps.p=Math.max(0,g.vps.p-(g.f.sov?0.45:0.003)*dt)}
+      else{
+        g.vps.ph=0;
+        if(g.vps.p<9.0){g.vps.res='FAILED';g.vpsFail=true;g.st='stopped';g.stT=0;addEvent(g.name,'Start failed: valve proving test','evt')}
+        else{g.vps.res='PASSED';addEvent(g.name,'Valve proving test passed','evt');g.st='crank';g.stT=0;S.air-=2.5;addEvent(g.name,'Start air valve open, cranking','evt')}
+      }
+      break;
+    case 'crank': rpmT=140;tauR=1.2;
+      if(g.stT>4){g.st='idle';g.stT=0;g.vps.p=0;addEvent(g.name,'Ignition on, gas admission, accelerating','evt')} break;
+    case 'idle': rpmT=600;tauR=7;
+      if(g.stT>25&&g.rpm>592){g.st='sync';g.stT=0;g.noRef=false;addEvent(g.name,'Synchronizing','evt')} break;
+    case 'sync': rpmT=path?S.freq*12:600;tauR=3;
+      if(!path){if(!g.noRef){g.noRef=true;addEvent(g.name,'Synchronizing on hold: no grid reference on section '+(g.sec+1),'evt')}}
+      else if(g.stT>8){g.cb=true;g.st='load';g.stT=0;addEvent(g.name,'Generator CB closed (synchronized)','evt')}
+      break;
+    case 'load': case 'run': rpmT=S.freq*12;tauR=1; break;
+    case 'unload': rpmT=S.freq*12;tauR=1;
+      if(g.P<=700){g.cb=false;g.st='cool';g.stT=0;addEvent(g.name,'Generator CB opened','evt');addEvent(g.name,'TC cooldown at idle, 60 s','evt')} break;
+    case 'cool': rpmT=600;tauR=5;
+      if(g.stT>60){g.st='stopped';g.stT=0;addEvent(g.name,'Engine stopped','evt')} break;
+    default: rpmT=0;tauR=6;
+  }
+  if(g.cb&&!path){trip(g,'Load rejection, overspeed');g.rpm=690}
+  g.rpm=lag(g.rpm,rpmT,dt,tauR); if(rpmT===0&&g.rpm<0.5) g.rpm=0;
+
+  /* power */
+  if(g.cb){
+    const tc=clamp(g.st==='unload'?600:g.tgt,600,g.pmax);
+    const rate=(g.st==='unload'?300:150)*dt;
+    g.P+=clamp(tc-g.P,-rate,rate);
+    if(g.st==='load'&&Math.abs(tc-g.P)<120){g.st='run';addEvent(g.name,'Loading completed','evt')}
+  }else g.P=lag(g.P,0,dt,0.3);
+  g.Q=lag(g.Q,g.cb?g.qSet:0,dt,3);
+
+  const fired=FIRED.has(g.st)&&g.rpm>250, l=clamp(g.P/PN,0,1.2);
+  g.fired=fired; g.l=l;
+  const mc=g.f.misfire, kc=g.f.knock;
+
+  /* cylinders */
+  for(let i=0;i<16;i++){
+    const mis=fired&&mc===i;
+    let te=fired?305+195*l+g.off[i]+0.15*(S.amb-10):Math.max(S.amb+5,g.ht_out*0.55);
+    if(mis) te=150+40*l;
+    g.exh[i]=lag(g.exh[i],te+(fired?rnd(-.8,.8):0),dt,fired?(mis?8:15):90);
+    let pk=fired?52+148*l+g.poff[i]*(.3+l):(g.st==='crank'?28:0);
+    if(mis) pk=32+30*l;
+    if(fired&&kc===i) pk+=24*l;
+    g.pk[i]=Math.max(0,lag(g.pk[i],pk+(fired?rnd(-.6,.6):0),dt,1.5));
+    let kn=fired&&l>.3?rnd(0,6):0;
+    if(fired&&kc===i) kn=Math.max(0,430*(l-0.5)/0.5)+rnd(-8,8);
+    g.kn[i]=Math.max(0,lag(g.kn[i],kn,dt,kc===i?6:1));
+    g.ign[i]=fired&&!mis?lag(g.ign[i],15+g.ioff[i]+4*l+rnd(-.4,.4),dt,1):lag(g.ign[i],0,dt,.5);
+    g.ignT[i]=fired?(kc===i?16-Math.min(5,g.kn[i]/60):16):0;
+  }
+  const kmax=Math.max(...g.kn);
+  if(!g.knDer&&kmax>250) g.knDer=true;
+  if(g.knDer&&kmax<60) g.knDer=false;
+  if(mc>=0&&fired) g.misT+=dt; else g.misT=Math.max(0,g.misT-dt*2);
+  g.derate=Math.min(g.knDer?0.7:1,mc>=0&&fired?0.85:1);
+  g.pmax=PN*g.derate*(S.amb>35?1-(S.amb-35)*0.012:1);
+
+  /* turbo, air, emissions, gas */
+  const tcT=fired?[1600+11900*l,2100+13300*l,1650+11850*l,2050+13350*l]:[0,0,0,0];
+  g.tc=g.tc.map((x,i)=>lag(x,tcT[i]+(fired?rnd(-12,12):0),dt,fired?8:20));
+  let sa=0,sb=0; for(let i=0;i<8;i++){sa+=g.exh[i];sb+=g.exh[i+8]}
+  g.avgA=sa/8;g.avgB=sb/8;g.exhAvg=(sa+sb)/16;
+  g.tInA=lag(g.tInA,g.avgA+12,dt,4);g.tInB=lag(g.tInB,g.avgB+12,dt,4);
+  g.tOutA=lag(g.tOutA,fired?175+125*l:S.amb+8,dt,20);g.tOutB=lag(g.tOutB,fired?178+124*l:S.amb+8,dt,20);
+  g.ca_p=lag(g.ca_p,fired?0.12+5.78*l:0,dt,6);
+  g.nox=lag(g.nox,fired?38+58*l+(kc>=0?18:0):0,dt,10);
+  g.o2=lag(g.o2,fired?13.6-3.6*l:20.9,dt,10);
+  g.flow=lag(g.flow,fired?(220+3190*l)*(mc>=0?1.03:1):0,dt,2.5);
+  g.totKg+=g.flow*dt/3600;
+  g.gasEng=lag(g.gasEng,fired?3.5+3.4*l:0,dt,2);
+  g.inj=fired?3+14*l:0; g.pcv=fired?7000+17000*l:0;
+  g.fdp=fired?0.04+0.18*l:0;
+
+  /* cooling */
+  const req=fired?clamp(22+62*l+(S.amb-10)*1.3,5,100):0;
+  const cap=g.f.fan?60:100;
+  g.fan=lag(g.fan,Math.min(req,cap),dt,10);
+  const exc=Math.max(0,req-cap)*0.5; g.exc=lag(g.exc,exc,dt,30);
+  const htT=fired?86+6*Math.min(1,l*2.5)+g.exc:60;
+  g.ht_out=lag(g.ht_out,htT,dt,fired?80:(g.ht_out>60?600:240));
+  g.ht_in=lag(g.ht_in,g.ht_out-(fired?1.5+8.5*l:0.8),dt,10);
+  g.htv=lag(g.htv,fired?clamp(8+28*l+g.exc*3,0,100):0,dt,8);
+  g.lt=lag(g.lt,fired?41+6*l+g.exc*0.6+(S.amb-10)*0.25:S.amb+12,dt,fired?60:400);
+  g.ltv=lag(g.ltv,fired?clamp(25+25*l+g.exc*2,0,100):0,dt,8);
+  g.ca_t=lag(g.ca_t,fired?g.lt+6+3*l:S.amb+10,dt,10);
+  g.pre=!fired&&g.ht_out<62;
+
+  /* lube oil */
+  g.lo_dp=g.f.filter?Math.min(3.2,g.lo_dp+0.006*dt*(fired?1:0.2)):lag(g.lo_dp,0.25+0.08*l,dt,20);
+  const loT=g.rpm>300?5.75-(g.lo_dp-0.3)*1.1:(['stopped','prep','shd'].includes(g.st)?0.8:0.8+g.rpm/300*4);
+  g.lo_p=Math.max(0,lag(g.lo_p,loT+rnd(-.02,.02),dt,1.5));
+  g.lo_t=lag(g.lo_t,fired?58+4*l+g.exc*0.3:Math.max(S.amb+5,g.ht_out-6),dt,fired?120:400);
+  g.ccp=lag(g.ccp,g.rpm>300?-10.4:-1,dt,5);
+  g.sump=Math.max(200,g.sump-0.00035*dt*l);
+
+  /* generator */
+  g.freq=g.rpm/12;
+  g.u=g.cb?UN*(1+0.002*Math.sin(S.t/23+g.i))+g.Q/PN*0.4:(fired?UN*clamp(g.rpm/600,0,1.02):0);
+  g.I=g.cb&&g.u>1?Math.hypot(g.P,g.Q)/(Math.sqrt(3)*g.u):0;
+  g.wind=g.wind.map((w,k)=>lag(w,S.amb+22+60*Math.pow(g.I/330,2)+k*0.7,dt,400));
+  g.brgD=lag(g.brgD,S.amb+20+(g.rpm/600)*42,dt,300);
+  g.brgND=lag(g.brgND,S.amb+19+(g.rpm/600)*37,dt,300);
+  if(g.rpm>100) g.hrs+=dt/3600;
+  g.mwh+=g.P*dt/3.6e6;
+
+  /* alarms and protections */
+  const mx=Math.max(...g.exh);
+  let di=0,dv=0; for(let i=0;i<16;i++){const d=g.exh[i]-g.exhAvg; if(Math.abs(d)>Math.abs(dv)){dv=d;di=i}}
+  const pmx=Math.max(...g.pk);
+  alarm(g,'kder',g.knDer,'Knock derating active, cyl '+CYL[g.kn.indexOf(kmax)]);
+  alarm(g,'knshd',fired&&kmax>700,'Heavy knock','shd');
+  alarm(g,'mis',mc>=0&&fired,'Ignition fault, cyl '+(mc>=0?CYL[mc]:''));
+  alarm(g,'misshd',g.misT>90,'Misfire, cyl '+(mc>=0?CYL[mc]:''),'shd');
+  alarm(g,'exhhi',fired&&mx>550,'Exhaust gas temperature high');
+  alarm(g,'exhshd',fired&&mx>580,'Exhaust gas temperature very high','shd');
+  alarm(g,'exhdev',fired&&l>0.2&&Math.abs(dv)>60,'Exhaust temp deviation, cyl '+CYL[di]);
+  alarm(g,'pkhi',pmx>215,'Cylinder peak pressure high');
+  alarm(g,'pkshd',pmx>230,'Cylinder peak pressure very high','shd');
+  alarm(g,'hthi',fired&&g.ht_out>98,'HT water temperature high');
+  alarm(g,'htshd',fired&&g.ht_out>103,'HT water temperature very high','shd');
+  alarm(g,'lthi',fired&&g.lt>58,'LT water temperature high');
+  alarm(g,'fan',g.f.fan,'Radiator fans R3, R4 failure');
+  alarm(g,'lodp',g.lo_dp>1.0,'LO filter differential pressure high');
+  alarm(g,'lop',g.rpm>500&&g.lo_p<4.0,'LO pressure low');
+  alarm(g,'lopshd',g.rpm>500&&g.lo_p<3.0,'LO pressure very low','shd');
+  alarm(g,'lot',fired&&g.lo_t>72,'LO temperature high');
+  alarm(g,'comm',g.f.comm,'Protection relay communication fault');
+  alarm(g,'vps',g.vpsFail,'Valve proving failed, SOV-2 not tight');
+}
+
+function step(dt){
+  S.t+=dt;
+  S.freq=lag(S.freq,50+0.03*Math.sin(S.t/37)+rnd(-.004,.004),dt,3);
+  S.air=Math.min(30,S.air+0.04*dt);
+  S.gasHdr=lag(S.gasHdr,10+rnd(-.05,.05),dt,5);
+  dispatch();
+  for(const g of S.g) stepGen(g,dt);
+  const secP=[0,0],secQ=[0,0],run=[0,0];
+  S.g.forEach(g=>{if(g.cb){secP[g.sec]+=g.P;secQ[g.sec]+=g.Q} if(g.rpm>100) run[g.sec]++});
+  const aux=[run[0]*140+90,run[1]*140+90]; S.aux=aux[0]+aux[1];
+  const net=[secP[0]-aux[0],secP[1]-aux[1]];
+  const cl=[[0,1],[2,3]].map(a=>a.filter(k=>S.fd[k]));
+  S.fP=[0,0,0,0];
+  if(S.tie){
+    const all=[...cl[0],...cl[1]], tot=net[0]+net[1];
+    all.forEach(k=>S.fP[k]=tot/all.length);
+    S.tieP=all.length?net[0]-cl[0].length*tot/all.length:0;
+  }else{[0,1].forEach(s=>cl[s].forEach(k=>S.fP[k]=net[s]/cl[s].length));S.tieP=0}
+  S.plantP=secP[0]+secP[1]; S.plantQ=secQ[0]+secQ[1];
+  S.exportP=S.fP.reduce((a,b)=>a+b,0);
+  alarm(null,'air',S.air<15,'Start air pressure low');
+  S.histT+=dt;
+  if(S.histT>=10){S.histT=0;S.hist.push([S.plantP/1000,S.plantSet]);if(S.hist.length>180) S.hist.shift()}
+}
+
+/* initial scenario: G1–G3 on load, others preheated stand-by */
+function initScenario(){
+  S.g=[];for(let i=0;i<NG;i++) S.g.push(mkGen(i));
+  S.t=0;S.ev=[];S.evN=0;S.al={};S.hist=[];S.histT=0;S.plantSet=60;S.tie=true;S.fd=[true,true,true,true];S.air=28;S.amb=9.7;
+  S.quiet=true;
+  for(const i of [0,1,2]){const g=S.g[i];g.st='idle';g.stT=30;g.rpm=600;g.ht_out=80;g.ht_in=78;g.lo_p=5.5}
+  for(let k=0;k<1500;k++) step(1);
+  S.quiet=false;S.t=0;S.hist=[];
+  const seed=[['PLANT','Operator log-in: Trainee','evt'],['G1','Engine running, CB closed','evt'],['G2','Engine running, CB closed','evt'],['G3','Engine running, CB closed','evt'],['PLANT','Plant power control in Auto, set-point 60 MW','evt']];
+  seed.forEach(e=>addEvent(e[0],e[1],e[2]));
+  S.evVer++;
+}
+
+/* ======================= VIEW ======================= */
+const $=id=>document.getElementById(id);
+const _c=new Map();
+function set(id,v){if(_c.get(id)===v)return;const e=$(id);if(!e)return;e.textContent=v;_c.set(id,v)}
+function tog(id,c,on){const e=$(id);if(e)e.classList.toggle(c,!!on)}
+function attr(id,a,v){const k=id+'@'+a;if(_c.get(k)===v)return;const e=$(id);if(!e)return;e.setAttribute(a,v);_c.set(k,v)}
+function stCls(g){return g.st==='run'||g.st==='load'?'s-run':g.st==='shd'?'s-shd':g.st==='stopped'?'s-stop':'s-trans'}
+function clock(t,ms){
+  const d=new Date(T0+t*1000+5*3600e3),p=(n,l)=>String(n).padStart(l||2,'0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`+(ms?'.'+p(d.getUTCMilliseconds(),3):'');
+}
+/* svg helpers */
+const vb=(x,y,id,w)=>{w=w||86;return `<rect class="vbox" x="${x}" y="${y-15}" width="${w}" height="21" rx="1"/><text id="${id}" class="val" x="${x+w-6}" y="${y}" text-anchor="end"></text>`};
+const lbl=(x,y,t,a)=>`<text class="lbl" x="${x}" y="${y}"${a?` text-anchor="${a}"`:''}>${t}</text>`;
+const valve=(x,y,id,vert)=>vert
+  ?`<path id="${id}" class="vlv" d="M${x-9} ${y-11}L${x+9} ${y-11}L${x-9} ${y+11}L${x+9} ${y+11}Z"/>`
+  :`<path id="${id}" class="vlv" d="M${x-11} ${y-9}L${x-11} ${y+9}L${x+11} ${y-9}L${x+11} ${y+9}Z"/>`;
+const pump=(x,y,id,dir)=>`<g><circle id="${id}" class="pmp" cx="${x}" cy="${y}" r="14"/><path d="${dir==='l'?`M${x+8} ${y-9}L${x-12} ${y}L${x+8} ${y+9}`:`M${x-8} ${y-9}L${x+12} ${y}L${x-8} ${y+9}`}" fill="none" stroke="var(--ink)" stroke-width="1.5"/></g>`;
+const hx=(x,y,w,h)=>`<rect class="hx" x="${x}" y="${y}" width="${w}" height="${h}"/><path d="M${x} ${y+h}L${x+w} ${y}" stroke="var(--ink)" stroke-width="1.2"/>`;
+
+function svgSLD(){
+  const gx=[80,190,300,410,550,660,770,880], fx=[150,350,610,810];
+  let s=`<svg class="mimic" viewBox="0 0 960 500" role="img" aria-label="Single-line diagram, 35 kV switchgear">`;
+  s+=lbl(30,266,'35 kV · SECTION 1')+lbl(930,266,'SECTION 2 · 35 kV','end');
+  s+=`<line id="bus0" class="bus" x1="30" y1="240" x2="462" y2="240"/><line id="bus1" class="bus" x1="498" y1="240" x2="930" y2="240"/>`;
+  s+=`<g class="clk" data-tie="1" role="button" tabindex="0" aria-label="Bus tie breaker"><rect x="458" y="222" width="44" height="36" fill="transparent"/><line class="wire on" x1="462" y1="240" x2="471" y2="240"/><line class="wire on" x1="489" y1="240" x2="498" y2="240"/><rect id="tieCB" class="cb" x="471" y="231" width="18" height="18"/></g>`;
+  s+=lbl(480,278,'Bus tie','middle')+`<text id="tieP" class="val" x="480" y="295" text-anchor="middle"></text>`;
+  gx.forEach((x,i)=>{
+    s+=`<line id="gw${i}" class="wire" x1="${x}" y1="100" x2="${x}" y2="166"/><line id="gwb${i}" class="wire" x1="${x}" y1="184" x2="${x}" y2="240"/><rect id="gcb${i}" class="cb" x="${x-9}" y="166" width="18" height="18"/>`;
+    s+=`<g class="clk" data-open="${i}" role="button" tabindex="0" aria-label="Open G${i+1}"><circle id="gc${i}" class="gen" cx="${x}" cy="70" r="30"/><text x="${x}" y="66" text-anchor="middle" font-weight="700" font-size="16">G${i+1}</text><path d="M${x-9} 80c4-7 8-7 9 0s5 7 9 0" fill="none" stroke="var(--ink)" stroke-width="1.5"/></g>`;
+    s+=`<text id="gp${i}" class="val" x="${x+14}" y="148"></text><text id="gst${i}" class="lbl" x="${x}" y="28" text-anchor="middle" font-size="12"></text>`;
+  });
+  fx.forEach((x,k)=>{
+    s+=`<line id="fw${k}" class="wire" x1="${x}" y1="240" x2="${x}" y2="291"/><line id="fwb${k}" class="wire" x1="${x}" y1="309" x2="${x}" y2="352"/>`;
+    s+=`<g class="clk" data-fd="${k}" role="button" tabindex="0" aria-label="Feeder F${k+1} breaker"><rect x="${x-20}" y="282" width="40" height="36" fill="transparent"/><rect id="fcb${k}" class="cb" x="${x-9}" y="291" width="18" height="18"/></g>`;
+    s+=`<circle class="tr" cx="${x}" cy="368" r="16"/><circle class="tr" cx="${x}" cy="390" r="16"/><line id="fwc${k}" class="wire" x1="${x}" y1="406" x2="${x}" y2="452"/><path d="M${x-7} 450L${x} 466L${x+7} 450Z" fill="var(--ink)"/>`;
+    s+=`<text class="ttl" x="${x+16}" y="298" font-size="13">F${k+1}</text><text id="fp${k}" class="val" x="${x+16}" y="315"></text>`;
+    s+=lbl(x+24,374,`T${k+1}`)+lbl(x+24,390,'35/110 kV')+lbl(x,488,'110 kV grid','middle');
+  });
+  s+=`<rect class="vbox" x="410" y="404" width="150" height="48"/>`+lbl(420,422,'Station auxiliaries')+`<text id="auxP" class="val" x="550" y="444" text-anchor="end"></text>`;
+  return s+`</svg>`;
+}
+function svgFuel(){
+  let s=`<svg class="mimic" viewBox="0 0 960 400" role="img" aria-label="Gas supply diagram">`;
+  s+=`<rect class="eng" x="10" y="146" width="104" height="48"/><text class="ttl" x="20" y="166" font-size="12">GAS HEADER</text>`+`<text id="fu_hdr" class="val" x="104" y="186" text-anchor="end"></text>`;
+  s+=`<path id="fu_l1" class="pipe gas" d="M114 170H349"/><path id="fu_l2" class="pipe gas" d="M371 170H489"/><path id="fu_l3" class="pipe gas" d="M511 170H720"/><path id="fu_lv" class="pipe gas" d="M430 170V60"/>`;
+  s+=`<rect class="hx" x="160" y="152" width="34" height="36"/><line x1="177" y1="152" x2="177" y2="188" stroke="var(--ink)" stroke-dasharray="3 3"/>`+lbl(177,140,'Filter','middle')+vb(140,222,'fu_fdp',78);
+  s+=`<circle class="pmp" cx="255" cy="170" r="15"/><text x="255" y="175" text-anchor="middle" font-size="11" font-weight="700">FQ</text>`;
+  s+=`<rect class="box" x="208" y="30" width="190" height="104"/>`+lbl(218,50,'Gas flow, totaliser')+vb(300,74,'fu_kgh',90)+vb(300,100,'fu_nm3',90)+vb(300,126,'fu_tot',90)+lbl(218,74,'Mass')+lbl(218,100,'Volume')+lbl(218,126,'Total');
+  s+=valve(360,170,'fu_s1')+lbl(360,200,'SOV-1','middle');
+  s+=valve(430,95,'fu_vent',true)+lbl(446,60,'Vent to safe area');
+  s+=`<path d="M424 52L430 40L436 52Z" fill="var(--ink)"/>`;
+  s+=valve(500,170,'fu_s2')+lbl(500,200,'SOV-2','middle');
+  s+=valve(600,170,'fu_reg')+`<line x1="600" y1="161" x2="600" y2="138" stroke="var(--ink)" stroke-width="1.5"/><path d="M586 138h28v-12h-28z" fill="var(--panel2)" stroke="var(--ink)"/>`+lbl(600,200,'Pressure control','middle');
+  s+=lbl(624,122,'To engine')+vb(624,146,'fu_peng',90);
+  s+=`<rect class="eng" x="720" y="70" width="230" height="250"/><text id="fu_en" class="ttl" x="732" y="94"></text>`;
+  [['Main gas inj.','fu_inj'],['Pre-chamber valve','fu_pcv'],['Ignition timing','fu_igt'],['Engine speed','fu_rpm'],['Engine load','fu_kw'],['Electrical eff.','fu_eff']].forEach((r,k)=>{
+    s+=lbl(732,128+k*34,r[0])+vb(850,128+k*34,r[1],92);
+  });
+  s+=`<rect class="box" x="10" y="250" width="250" height="128"/><text class="ttl" x="20" y="272" font-size="12">GAS QUALITY ANALYSER</text>`;
+  s+=lbl(20,300,'Methane number')+vb(160,300,'fu_mn',90)+lbl(20,326,'LHV')+vb(160,326,'fu_lhv',90)+lbl(20,352,'Density')+vb(160,352,'fu_rho',90);
+  s+=`<rect class="box" x="290" y="250" width="414" height="128"/><text class="ttl" x="310" y="272" font-size="12">VALVE PROVING TEST (PRE-START)</text>`;
+  s+=lbl(310,300,'Phase')+`<text id="fu_vph" class="val" x="380" y="300"></text>`;
+  s+=lbl(310,326,'Interspace pressure')+vb(450,326,'fu_isp',90)+lbl(310,352,'Last result')+`<text id="fu_vres" class="val" x="450" y="352" font-weight="600"></text>`;
+  s+=lbl(556,300,'Pass: drop < 0.6 bar')+lbl(556,318,'in 10 s, SOV-1 and')+lbl(556,336,'SOV-2 closed')+`<text id="fu_vbar" class="val" x="556" y="362"></text>`;
+  return s+`</svg>`;
+}
+function svgLube(){
+  let s=`<svg class="mimic" viewBox="0 0 960 420" role="img" aria-label="Lube oil diagram">`;
+  s+=`<rect class="eng" x="610" y="40" width="330" height="150"/><text id="lu_en" class="ttl" x="624" y="64"></text>`;
+  s+=lbl(624,96,'Main gallery')+vb(740,96,'lu_p',88)+vb(836,96,'lu_t',88);
+  s+=lbl(624,130,'Crankcase')+vb(740,130,'lu_cc',88)+lbl(624,164,'Engine speed')+vb(740,164,'lu_rpm',88);
+  s+=`<path class="hx" d="M630 196H920V250H630Z"/>`+lbl(640,218,'Oil sump')+vb(820,240,'lu_lvl',90);
+  s+=`<path id="lu_l1" class="pipe oil" d="M630 236H560V300H554"/><path id="lu_l2" class="pipe oil" d="M526 300H432"/><path id="lu_l3" class="pipe oil" d="M370 300H323"/><path id="lu_l4" class="pipe oil" d="M299 300H226"/><path id="lu_l5" class="pipe oil" d="M176 300H120V110H610"/>`;
+  s+=`<path id="lu_l6" class="pipe oil" d="M640 250V370H534"/><path id="lu_l7" class="pipe oil" d="M506 370H470V300"/>`;
+  s+=pump(540,300,'lu_mp','l')+lbl(540,336,'Engine-driven','middle');
+  s+=pump(520,370,'lu_pp','l')+lbl(520,404,'Prelube pump (electric)','middle');
+  s+=hx(372,280,58,40)+lbl(400,268,'LO cooler','middle')+lbl(402,346,'LT water','middle')+vb(358,370,'lu_tc',88);
+    s+=valve(311,300,'lu_tv0')+lbl(311,268,'Thermostatic','middle')+vb(266,346,'lu_tv',80);
+  s+=`<rect class="hx" x="176" y="282" width="50" height="36"/><line x1="182" y1="300" x2="220" y2="300" stroke="var(--ink)" stroke-dasharray="3 3"/>`+lbl(201,268,'Auto filter','middle')+vb(150,346,'lu_dp',90);
+  s+=lbl(130,100,'To main gallery');
+  return s+`</svg>`;
+}
+function svgCool(){
+  let s=`<svg class="mimic" viewBox="0 0 960 470" role="img" aria-label="Cooling water diagram">`;
+  s+=`<rect class="eng" x="20" y="20" width="400" height="140"/><text class="ttl" x="32" y="42" font-size="12">RADIATOR BANK · 5 FANS</text>`;
+  for(let k=0;k<5;k++){const x=70+k*75;
+    s+=`<g id="co_f${k}" class="fan"><circle cx="${x}" cy="88" r="25"/><g class="rot"><path class="blade" d="M${x} 88L${x-5} 66H${x+5}Z"/><path class="blade" d="M${x} 88L${x+20} 97L${x+15} 106Z"/><path class="blade" d="M${x} 88L${x-15} 106L${x-20} 97Z"/></g></g>`;
+    s+=lbl(x,132,'R'+(k+1),'middle');
+  }
+  s+=lbl(34,152,'Fan speed')+`<text id="co_fs" class="val" x="140" y="152"></text>`+lbl(220,152,'Capacity')+`<text id="co_cap" class="val" x="300" y="152"></text>`;
+  s+=`<rect class="eng" x="600" y="190" width="350" height="268"/><text id="co_en" class="ttl" x="614" y="214"></text>`;
+  s+=lbl(614,240,'HT: cylinder jackets + CAC stage 1')+lbl(614,364,'LT: CAC stage 2 + LO cooler');
+  /* HT loop */
+  s+=`<path id="co_h1" class="pipe htw" d="M600 260H462"/><path id="co_h2" class="pipe htw" d="M450 250V160"/><path id="co_h3" class="pipe htw" d="M120 160V300H526"/><path id="co_h4" class="pipe htw" d="M554 300H600"/><path id="co_h5" class="pipe htw" d="M450 270V300"/>`;
+  s+=`<path class="vlv" d="M440 250H460L450 260Z M440 270H460L450 260Z M440 250L440 270"/><circle cx="450" cy="260" r="4" fill="var(--ink)"/>`+lbl(476,248,'HT 3-way')+vb(476,284,'co_htv',72);
+  s+=pump(540,300,'co_hp','r');
+  s+=lbl(614,282,'HT out')+vb(684,282,'co_hto',86)+lbl(614,316,'HT in')+vb(684,316,'co_hti',86)+lbl(790,282,'Press.')+vb(852,282,'co_htp',86)+lbl(790,316,'Preheat')+`<text id="co_pre" class="val" x="852" y="316"></text>`;
+  /* LT loop */
+  s+=`<path id="co_l1" class="pipe ltw" d="M600 390H462"/><path id="co_l2" class="pipe ltw" d="M450 380V340H330V160"/><path id="co_l3" class="pipe ltw" d="M230 160V440H526"/><path id="co_l4" class="pipe ltw" d="M554 440H580V410H600"/><path id="co_l5" class="pipe ltw" d="M450 400V440"/>`;
+  s+=`<path class="vlv" d="M440 380H460L450 390Z M440 400H460L450 390Z M440 380L440 400"/><circle cx="450" cy="390" r="4" fill="var(--ink)"/>`+lbl(476,378,'LT 3-way')+vb(476,414,'co_ltv',72);
+  s+=pump(540,440,'co_lp','r');
+  s+=lbl(614,400,'LT out')+vb(684,400,'co_lto',86)+lbl(790,400,'Press.')+vb(852,400,'co_ltp',86);
+  s+=lbl(614,436,'CA temp')+vb(684,436,'co_ca',86)+lbl(790,436,'Ambient')+vb(852,436,'co_amb',86);
+    return s+`</svg>`;
+}
+function svgExh(){
+  let s=`<svg class="mimic" viewBox="0 0 960 470" role="img" aria-label="Exhaust and charge air diagram">`;
+  s+=`<rect class="hx" x="40" y="60" width="40" height="70"/>`+lbl(90,90,'Silencer')+`<path class="pipe exg" d="M60 60V22"/><path d="M53 26L60 10L67 26Z" fill="var(--exh)"/>`+lbl(76,22,'Stack');
+  s+=`<path id="ex_b" class="pipe exg" d="M480 170H330M290 170H220M180 170H60V130"/><path id="ex_a" class="pipe exg" d="M480 330H330M290 330H220M180 330H60V170"/>`;
+  [['B',170],['A',330]].forEach(([b,y])=>{
+    s+=`<rect class="eng" x="290" y="${y-22}" width="40" height="44"/><text x="310" y="${y+5}" text-anchor="middle" font-weight="700" font-size="12">HP</text>`;
+    s+=`<rect class="eng" x="180" y="${y-22}" width="40" height="44"/><text x="200" y="${y+5}" text-anchor="middle" font-weight="700" font-size="12">LP</text>`;
+    const up=b==='B'?-1:1;
+    const sy=up<0?132:296;s+=vb(256,sy,`ex_hp${b}`,100)+vb(146,sy,`ex_lp${b}`,100);
+    s+=vb(376,y+(up<0?-14:28),`ex_ti${b}`,86)+vb(56,y+(up<0?-14:28),`ex_to${b}`,80);
+    s+=lbl(376,y+(up<0?-36:50),`${b} before HP`)+lbl(56,y+(up<0?-36:50),'After LP');
+  });
+  s+=`<path class="pipe air" d="M120 250H360"/><path class="pipe air" d="M420 250H480"/>`+hx(360,232,60,36)+lbl(390,222,'CAC 1+2','middle')+lbl(130,240,'Air via LP → HP compressors');
+  s+=`<rect class="eng" x="480" y="120" width="440" height="260"/><text id="ex_en" class="ttl" x="496" y="146"></text>`;
+  s+=lbl(496,184,'Bank B average')+vb(640,184,'ex_avB',90)+lbl(496,212,'Bank A average')+vb(640,212,'ex_avA',90);
+  s+=lbl(496,250,'Charge air pressure')+vb(640,250,'ex_cap',90)+lbl(496,278,'Charge air temp.')+vb(640,278,'ex_cat',90);
+  s+=lbl(496,316,'Engine speed')+vb(640,316,'ex_rpm',90)+lbl(496,344,'Engine load')+vb(640,344,'ex_kw',90);
+  s+=`<rect class="box" x="760" y="160" width="146" height="200"/><text class="ttl" x="770" y="180" font-size="12">EMISSIONS</text>`;
+  s+=lbl(770,206,'NOx')+vb(812,226,'ex_nox',86)+lbl(770,254,'O₂ dry')+vb(812,274,'ex_o2',86)+lbl(770,302,'Exhaust avg.')+vb(812,322,'ex_avg',86);
+  s+=`<rect class="box" x="20" y="400" width="420" height="58"/>`+lbl(30,422,'Ambient')+vb(30,448,'ex_amb',80)+lbl(130,422,'Humidity')+vb(130,448,'ex_rh',80)+lbl(230,422,'Air pressure')+vb(230,448,'ex_baro',96)+lbl(346,422,'Start air')+vb(346,448,'ex_air',86);
+  return s+`</svg>`;
+}
+
+const SEQ=['stopped','prep','crank','idle','sync','load','run','unload','cool','shd'];
+const MET={
+  exh:{n:'Exhaust gas temp.',u:'°C',max:700,lim:[[550,'Alarm 550'],[580,'Shutdown 580']],ticks:[0,100,200,300,400,500,600,700],r2:'Deviation, °C'},
+  pk:{n:'Peak cylinder pressure',u:'bar',max:300,lim:[[215,'Alarm 215'],[230,'Shutdown 230']],ticks:[0,50,100,150,200,250,300],r2:'Firing'},
+  kn:{n:'Knock intensity',u:'',max:1000,lim:[[250,'Derating 250'],[700,'Shutdown 700']],ticks:[0,200,400,600,800,1000],r2:'Ign. timing, °BTDC'},
+  ign:{n:'Spark voltage',u:'kV',max:30,lim:[],ticks:[0,5,10,15,20,25,30],r2:'Coil & wiring'}
+};
+
+function build(){
+  _c.clear();
+  const v=S.view, root=$('view');
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
+  let h='';
+  if(v==='overview'){
+    h=`<div class="grid">
+      <section class="panel span-all"><div class="ph"><h2>35 kV switchgear · single-line</h2><span class="hint">Нажмите на выключатель фидера F1–F4 или секционный, чтобы его переключить. Нажмите на генератор, чтобы открыть его экран.</span></div><div class="svgwrap">${svgSLD()}</div></section>
+      <section class="panel"><div class="ph"><h2>Plant power control</h2><span class="pill s-run">Auto</span></div>
+        <div class="slider"><label for="plantSet">Plant active power set-point</label><output id="psv"></output><input type="range" id="plantSet" min="0" max="160" step="1"></div>
+        <dl class="kv"><dt>Gensets on load (auto)</dt><dd id="pAuto"></dd><dt>Available, MW</dt><dd id="pAvail"></dd><dt>Generation, MW</dt><dd id="pGen"></dd><dt>Station aux., MW</dt><dd id="pAux"></dd><dt>Gas, t/h</dt><dd id="pGas"></dd><dt>Plant efficiency</dt><dd id="pEff"></dd></dl>
+        <p class="hint">Уставка делится поровну между генераторами в режиме Auto, которые работают на сеть. Если уставка выше доступной мощности, запустите ещё генератор.</p>
+        <div class="row"><button type="button" class="btn es" id="b_plantes" data-arm="plantes">Plant E-stop</button></div>
+      </section>
+      <section class="panel"><div class="ph"><h2>Plant output · 30 min</h2><span class="hint">Линия — мощность, пунктир — уставка</span></div>
+        <svg class="trend" viewBox="0 0 320 130" role="img" aria-label="Plant output trend"><g id="trG"></g><polyline id="trS" class="ts" points=""/><polyline id="trL" class="tl" points=""/></svg>
+        <dl class="kv"><dt>Export to grid, MW</dt><dd id="pExp"></dd><dt>Bus tie transfer, MW</dt><dd id="pTie"></dd></dl>
+      </section>
+      <section class="panel span-all"><div class="ph"><h2>Gensets</h2></div><div class="cards">${S.g.map((g,i)=>`
+        <div class="card" id="cd${i}"><div class="cardh"><button type="button" class="lnk" data-open="${i}">G${i+1}</button><span class="pill" id="cs${i}"></span></div>
+        <dl class="kv"><dt>Power</dt><dd id="cp${i}"></dd><dt>Gas</dt><dd id="cg${i}"></dd><dt>HT out</dt><dd id="ch${i}"></dd><dt>Mode</dt><dd id="cm${i}"></dd></dl>
+        <div class="row"><button type="button" class="btn sm go" data-cmd="start" data-g="${i}">Start</button><button type="button" class="btn sm" data-cmd="stop" data-g="${i}">Stop</button><button type="button" class="btn sm" data-cmd="reset" data-g="${i}">Reset</button></div></div>`).join('')}</div></section>
+    </div>`;
+  }else if(v==='genset'){
+    const g=S.g[S.sel];
+    const subs=[['control','Control'],['fuel','Fuel gas'],['lube','Lube oil'],['cool','Cooling'],['exh','Exhaust'],['cyl','Cylinders']];
+    h=`<div class="subnav"><div class="gsel" role="group" aria-label="Select genset">${S.g.map((x,i)=>`<button type="button" class="btn" data-sel="${i}" aria-pressed="${i===S.sel}">G${i+1}</button>`).join('')}</div></div>
+      <div class="ghead"><span class="big">${g.name}</span><span class="pill" id="gh_st"></span><span class="num" id="gh_p"></span><span class="num" id="gh_rpm"></span><span class="hint" id="gh_mode"></span></div>
+      <div class="subnav" role="group" aria-label="Genset screens">${subs.map(s=>`<button type="button" class="btn sm" data-sub="${s[0]}" aria-pressed="${S.sub===s[0]}">${s[1]}</button>`).join('')}</div>`;
+    h+=buildSub(g);
+  }else if(v==='events'){
+    const fl=[['all','All'],['active','Active alarms'],['PLANT','Plant']].concat(S.g.map(g=>[g.name,g.name]));
+    h=`<section class="panel"><div class="ph"><h2>Event log</h2><span class="hint">Красный — тревога не квитирована. Синий — квитирована, ещё активна. Серый — вернулась в норму. Зелёный — событие.</span></div>
+      <div class="evtool">${fl.map(f=>`<button type="button" class="btn sm" data-evf="${f[0]}" aria-pressed="${S.evFilter===f[0]}">${f[1]}</button>`).join('')}<span class="hint" id="evCnt" style="margin-left:auto"></span></div>
+      <div class="evlist" id="evList"></div></section>`;
+  }else{
+    const g=S.g[S.sel];
+    const cylOpts=sel=>`<option value="-1">None</option>`+CYL.map((c,i)=>`<option value="${i}"${sel===i?' selected':''}>${c}</option>`).join('');
+    h=`<div class="grid">
+      <section class="panel"><div class="ph"><h2>Fault injection</h2></div>
+        <div class="gsel" role="group" aria-label="Select genset">${S.g.map((x,i)=>`<button type="button" class="btn" data-sel="${i}" aria-pressed="${i===S.sel}">G${i+1}</button>`).join('')}</div>
+        <div class="frow"><div><b>Knock in cylinder</b><p>Растёт с нагрузкой выше 50%. Автоматика снижает мощность до 70%.</p></div><select class="inp" id="f_knock" aria-label="Knock cylinder">${cylOpts(g.f.knock)}</select></div>
+        <div class="frow"><div><b>Ignition fault (misfire)</b><p>Цилиндр не работает. Через 90 с останов двигателя.</p></div><select class="inp" id="f_mis" aria-label="Misfire cylinder">${cylOpts(g.f.misfire)}</select></div>
+        <div class="frow"><div><b>SOV-2 not tight</b><p>Тест проверки клапанов при пуске не проходит.</p></div><button type="button" class="btn sm" data-fault="sov" id="ff_sov"></button></div>
+        <div class="frow"><div><b>LO filter clogging</b><p>Растёт перепад на фильтре, падает давление масла.</p></div><button type="button" class="btn sm" data-fault="filter" id="ff_filter"></button></div>
+        <div class="frow"><div><b>Radiator fans R3, R4 failure</b><p>Мощность охлаждения 60%. При высокой нагрузке растёт температура HT.</p></div><button type="button" class="btn sm" data-fault="fan" id="ff_fan"></button></div>
+        <div class="frow"><div><b>Protection relay link fault</b><p>Только тревога. Пуск не блокируется.</p></div><button type="button" class="btn sm" data-fault="comm" id="ff_comm"></button></div>
+        <div class="row" style="margin-top:10px"><button type="button" class="btn" data-cmd="clearf">Clear all faults on ${g.name}</button></div>
+      </section>
+      <section class="panel"><div class="ph"><h2>Environment &amp; simulation</h2></div>
+        <div class="slider"><label for="in_amb">Ambient temperature</label><output id="ambv"></output><input type="range" id="in_amb" min="-30" max="45" step="0.5"></div>
+        <p class="hint">Выше +35 °C доступная мощность снижается на 1,2% на каждый градус. Жара увеличивает нагрузку на радиаторы.</p>
+        <div class="row"><button type="button" class="btn" id="b_resetsim" data-arm="resetsim">Restart scenario</button></div>
+        <h3 style="margin-top:16px">Training scenarios</h3>
+        <ol class="scn">
+          <li><b>Пуск и набор нагрузки.</b> Запустите G4. Наблюдайте тест клапанов, прокрутку, синхронизацию. Поднимите уставку станции до 80 MW.</li>
+          <li><b>Детонация.</b> Задайте knock на G2, цилиндр B5. Наблюдайте снижение мощности, сдвиг угла зажигания, перераспределение нагрузки.</li>
+          <li><b>Засорение масляного фильтра.</b> Включите на G1. Найдите тревогу и выполните промывку фильтра на экране Lube oil до останова.</li>
+          <li><b>Отказ вентиляторов в жару.</b> Ambient +38 °C, отказ R3/R4 на G3. Снизьте нагрузку G3 в режиме Manual до стабилизации HT.</li>
+          <li><b>Сброс нагрузки.</b> Отключите секционный выключатель, затем F1 и F2. Генераторы секции 1 отключатся защитой.</li>
+          <li><b>Неудачный пуск.</b> Включите SOV-2 not tight на G5 и запустите его. Найдите причину в журнале.</li>
+        </ol>
+      </section>
+    </div>`;
+  }
+  h+=`<p class="foot">Учебная модель. Значения и уставки условные и упрощённые. Модель не повторяет алгоритмы реального производителя оборудования.</p>`;
+  root.innerHTML=h;
+  if(v==='overview'){const p=$('plantSet');p.value=S.plantSet;let gr='';for(let k=0;k<=4;k++){const y=10+k*25;gr+=`<line class="gr" x1="30" y1="${y}" x2="318" y2="${y}"/><text x="26" y="${y+4}" text-anchor="end" font-size="10" class="lbl">${160-k*40}</text>`}$('trG').innerHTML=gr}
+  if(v==='instr'){$('in_amb').value=S.amb}
+  if(v==='genset'&&S.sub==='control'){$('in_pset').value=S.g[S.sel].pSet;$('in_qset').value=S.g[S.sel].qSet}
+  S._evBuilt=-1;
+  render();
+}
+function buildSub(g){
+  const sub=S.sub;
+  if(sub==='control'){
+    return `<div class="grid">
+      <section class="panel"><h3>Start conditions</h3><ul class="conds">${startConds(g).map((c,k)=>`<li id="cond${k}">${c.t}${c.req?'':'<small>info</small>'}</li>`).join('')}</ul>
+        <h3>Auxiliaries</h3><dl class="kv"><dt>Prelube pump</dt><dd id="ax_pl"></dd><dt>Preheater</dt><dd id="ax_ph"></dd><dt>Start air</dt><dd id="ax_air"></dd><dt>Running hours</dt><dd id="ax_h"></dd><dt>Active energy</dt><dd id="ax_e"></dd></dl>
+        <p class="hint">Пуск возможен, когда все обязательные условия зелёные. Подогреватель держит HT около 60 °C в резерве.</p></section>
+      <section class="panel"><h3>Start / stop sequence</h3><ol class="seq">${SEQ.map(s=>`<li id="sq_${s}"${s==='shd'?' class="shd"':''}>${ST[s]}</li>`).join('')}</ol>
+        <div class="box2"><b>Valve proving test</b><dl class="kv"><dt>Phase</dt><dd id="vp_ph"></dd><dt>Interspace</dt><dd id="vp_p"></dd><dt>Result</dt><dd id="vp_r"></dd></dl></div>
+        <div class="box2" id="tripbox"><b>Last trip</b><div id="tr_why" class="hint"></div></div></section>
+      <section class="panel"><h3>Generator · 35 kV</h3>
+        <div class="meas">
+          <div><label>Active power</label><b><span id="m_p"></span><u>kW</u></b></div>
+          <div><label>Reactive power</label><b><span id="m_q"></span><u>kVAr</u></b></div>
+          <div><label>Voltage U12</label><b><span id="m_u"></span><u>kV</u></b></div>
+          <div><label>Frequency</label><b><span id="m_f"></span><u>Hz</u></b></div>
+          <div><label>Current L1/L2/L3</label><b><span id="m_i"></span><u>A</u></b></div>
+          <div><label>Power factor</label><b><span id="m_pf"></span></b></div>
+          <div><label>Winding max</label><b><span id="m_w"></span><u>°C</u></b></div>
+          <div><label>Bearing D / ND</label><b><span id="m_b"></span><u>°C</u></b></div>
+        </div>
+        <div class="pbar" aria-hidden="true"><i id="m_pb"></i><s id="m_pm"></s></div>
+        <div class="pbar-l"><span>0</span><span id="m_cb"></span><span>20 MW</span></div>
+        <h3>Commands</h3>
+        <div class="row"><button type="button" class="btn go" data-cmd="start" data-g="${g.i}">Start</button><button type="button" class="btn" data-cmd="stop" data-g="${g.i}">Stop</button><button type="button" class="btn" data-cmd="reset" data-g="${g.i}">Reset</button><button type="button" class="btn es" id="b_es" data-arm="es">E-stop</button></div>
+        <h3>Load control</h3>
+        <div class="row" role="group" aria-label="Mode"><button type="button" class="btn sm" id="md_a" data-cmd="auto" data-g="${g.i}">Auto (plant)</button><button type="button" class="btn sm" id="md_m" data-cmd="manual" data-g="${g.i}">Manual</button></div>
+        <div class="slider"><label for="in_pset">Active power set-point (Manual)</label><output id="psetv"></output><input type="range" id="in_pset" min="1000" max="20000" step="100"></div>
+        <div class="slider"><label for="in_qset">Reactive power set-point</label><output id="qsetv"></output><input type="range" id="in_qset" min="-6000" max="10000" step="100"></div>
+      </section></div>`;
+  }
+  if(sub==='fuel') return `<section class="panel"><div class="ph"><h2>Fuel gas</h2><span class="hint">Перед каждым пуском автоматика проверяет плотность клапанов SOV-1 и SOV-2 по падению давления между ними.</span></div><div class="svgwrap">${svgFuel()}</div></section>`;
+  if(sub==='lube') return `<section class="panel"><div class="ph"><h2>Lube oil</h2><span class="hint">При росте перепада на фильтре выполните промывку. Иначе давление масла упадёт до останова.</span></div><div class="svgwrap">${svgLube()}</div><div class="row" style="margin-top:10px"><button type="button" class="btn" data-cmd="flush" data-g="${g.i}">Backflush LO filter</button><span class="hint">Промывка переключает на чистый элемент. Причину засорения устраняет инструктор.</span></div></section>`;
+  if(sub==='cool') return `<section class="panel"><div class="ph"><h2>Cooling water</h2><span class="hint">Контур HT охлаждает рубашки цилиндров. Контур LT охлаждает наддувочный воздух и масло.</span></div><div class="svgwrap">${svgCool()}</div></section>`;
+  if(sub==='exh') return `<section class="panel"><div class="ph"><h2>Exhaust gas &amp; charge air</h2><span class="hint">Двухступенчатый турбонаддув: LP и HP на каждый ряд цилиндров.</span></div><div class="svgwrap">${svgExh()}</div></section>`;
+  /* cylinders */
+  const m=MET[S.metric];
+  const ticks=m.ticks.map(t=>`<span class="ax" style="bottom:${t/m.max*100}%">${t}</span>`+(t?`<div class="gl" style="bottom:${t/m.max*100}%"></div>`:'')).join('');
+  const lims=m.lim.map((L,k)=>`<div class="lim${k?' s':''}" style="bottom:${L[0]/m.max*100}%"><span>${L[1]}</span></div>`).join('');
+  const bars=g2=>`<div class="grp">${g2.map(i=>`<div class="bar"><i id="br${i}"></i></div>`).join('')}</div>`;
+  const A=[0,1,2,3,4,5,6,7],B=[8,9,10,11,12,13,14,15];
+  return `<section class="panel"><div class="ph"><h2>Cylinders · ${m.n}${m.u?', '+m.u:''}</h2>
+    <div class="row">${Object.keys(MET).map(k=>`<button type="button" class="btn sm" data-met="${k}" aria-pressed="${S.metric===k}">${MET[k].n}</button>`).join('')}</div></div>
+    <div class="cchart">${ticks}${lims}<div class="bars">${bars(A)}${bars(B)}</div></div>
+    <div class="cnames"><div class="grp">${A.map(i=>`<span>${CYL[i]}</span>`).join('')}</div><div class="grp">${B.map(i=>`<span>${CYL[i]}</span>`).join('')}</div></div>
+    <div class="tblw" style="margin-top:12px"><table class="ct"><thead><tr><th></th>${CYL.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+    <tbody><tr><th>${m.u||'value'}</th>${CYL.map((c,i)=>`<td id="tv${i}"></td>`).join('')}</tr><tr><th>${m.r2}</th>${CYL.map((c,i)=>`<td id="tw${i}"></td>`).join('')}</tr></tbody></table></div>
+    <p class="hint">Ряд A — слева, ряд B — справа. Отклонение температуры одного цилиндра от среднего часто первый признак пропуска зажигания.</p></section>`;
+}
+
+function render(){
+  set('hP',f1(S.plantP/1000));set('hQ',f1(S.plantQ/1000));set('hE',f1(S.exportP/1000));set('hF',f2(S.freq));set('hA',f1(S.amb));
+  set('hClock',clock(S.t));
+  const un=new Set(), act=[];
+  let nUn=0,nAct=0,top=null,topAck=null;
+  for(const e of S.ev){
+    if(!e.ack){un.add(e.tag);nUn++;if(!top)top=e}
+    if(e.act){nAct++;if(e.ack&&!topAck)topAck=e}
+  }
+  S.g.forEach((g,i)=>{const c=$('chip'+i);const k='chip '+stCls(g)+(un.has(g.name)?' blink':'')+(S.view!=='overview'&&S.sel===i?' sel':'');if(c.className!==k)c.className=k});
+  const bar=$('almbar'); bar.classList.toggle('un',nUn>0);
+  const shown=top||topAck;
+  const html=shown?`<b>${clock(shown.t)}</b>${shown.tag} · ${shown.txt}`:'No active alarms';
+  if(_c.get('almh')!==html){$('almTxt').innerHTML=html;_c.set('almh',html)}
+  set('almCnt',`${nUn} unack · ${nAct} active`);
+  [['spd0',S.pause],['spd1',!S.pause&&S.speed===1],['spd10',!S.pause&&S.speed===10],['spd60',!S.pause&&S.speed===60]].forEach(([id,on])=>attr(id,'aria-pressed',String(on)));
+  ['plantes','resetsim','es'].forEach(k=>{const b=$('b_'+k);if(b){const on=S.arm===k&&performance.now()-S.armT<3000;b.classList.toggle('armed',on);const t=on?'Confirm':({plantes:'Plant E-stop',resetsim:'Restart scenario',es:'E-stop'})[k];if(b.textContent!==t)b.textContent=t}});
+  const v=S.view;
+  if(v==='overview') rOverview(); else if(v==='genset') rGenset(); else if(v==='events') rEvents(); else rInstr();
+}
+function rOverview(){
+  S.g.forEach((g,i)=>{
+    const run=g.st==='run'||g.st==='load';
+    tog('gc'+i,'run',run);tog('gc'+i,'shd',g.st==='shd');tog('gc'+i,'trans',!run&&g.st!=='shd'&&g.st!=='stopped');
+    tog('gcb'+i,'on',g.cb);tog('gw'+i,'on',g.u>1);tog('gwb'+i,'on',g.cb);
+    set('gp'+i,g.cb?f1(g.P/1000)+' MW':'');set('gst'+i,ST[g.st]);
+    attr('cs'+i,'class','pill '+stCls(g));set('cs'+i,ST[g.st]);attr('cd'+i,'class','card '+stCls(g));
+    set('cp'+i,f1(g.P/1000)+' MW');set('cg'+i,f0(g.flow)+' kg/h');set('ch'+i,f1(g.ht_out)+' °C');set('cm'+i,g.mode==='auto'?'Auto':'Manual');
+  });
+  const live=[S.fd[0]||S.fd[1]||S.g.some(g=>g.cb&&g.sec===0)||(S.tie&&(S.fd[2]||S.fd[3])),S.fd[2]||S.fd[3]||S.g.some(g=>g.cb&&g.sec===1)||(S.tie&&(S.fd[0]||S.fd[1]))];
+  tog('bus0','on',live[0]);tog('bus1','on',live[1]);
+  for(let k=0;k<4;k++){tog('fcb'+k,'on',S.fd[k]);tog('fw'+k,'on',live[k<2?0:1]);tog('fwb'+k,'on',S.fd[k]);tog('fwc'+k,'on',S.fd[k]);set('fp'+k,S.fd[k]?f1(S.fP[k]/1000)+' MW':'open')}
+  tog('tieCB','on',S.tie);set('tieP',S.tie?(S.tieP>=0?'→ ':'← ')+f1(Math.abs(S.tieP)/1000)+' MW':'open');
+  set('auxP',f2(S.aux/1000)+' MW');
+  set('psv',S.plantSet+' MW');
+  const auto=S.g.filter(g=>g.cb&&g.mode==='auto');
+  set('pAuto',String(auto.length));set('pAvail',f1(S.g.filter(g=>g.cb).reduce((a,g)=>a+g.pmax,0)/1000));
+  set('pGen',f1(S.plantP/1000));set('pAux',f2(S.aux/1000));
+  const gas=S.g.reduce((a,g)=>a+g.flow,0);set('pGas',f2(gas/1000));
+  set('pEff',gas>100?f1(S.plantP/(gas/3600*LHV*1000)*100)+' %':'—');
+  set('pExp',f1(S.exportP/1000));set('pTie',S.tie?f1(S.tieP/1000):'open');
+  const H=S.hist, n=180, x=i=>30+i*(288/(n-1)), y=v=>10+(160-clamp(v,0,160))/160*100;
+  const ptsL=H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[0]).toFixed(1)}`).join(' ');
+  const ptsS=H.map((p,i)=>`${x(n-H.length+i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  attr('trL','points',ptsL);attr('trS','points',ptsS);
+}
+function rGenset(){
+  const g=S.g[S.sel];
+  attr('gh_st','class','pill '+stCls(g));set('gh_st',ST[g.st]);set('gh_p',f0(g.P)+' kW');set('gh_rpm',f0(g.rpm)+' rpm');
+  set('gh_mode',(g.mode==='auto'?'Auto, plant control':'Manual set-point')+(g.derate<1?` · derated to ${f0(g.pmax/1000)} MW`:''));
+  const sub=S.sub;
+  if(sub==='control'){
+    const idle=g.st==='stopped'||g.st==='shd';startConds(g).forEach((c,k)=>{tog('cond'+k,'ok',idle&&c.ok);tog('cond'+k,'bad',idle&&!c.ok&&c.req)});
+    const ci=SEQ.indexOf(g.st);
+    SEQ.forEach((s,k)=>{tog('sq_'+s,'cur',s===g.st);tog('sq_'+s,'done',g.st!=='shd'&&k<ci&&s!=='stopped')});
+    set('ax_pl',['stopped','prep','shd'].includes(g.st)?'Running':(g.rpm>300?'Stand-by':'Running'));
+    set('ax_ph',g.pre?'On':'Off');set('ax_air',f1(S.air)+' bar');set('ax_h',f0(g.hrs)+' h');set('ax_e',f0(g.mwh)+' MWh');
+    set('vp_ph',['Idle','Pressurizing (SOV-1 open)','Monitoring decay'][g.vps.ph]||'Idle');set('vp_p',f2(g.vps.p)+' bar');set('vp_r',g.vps.res);
+    set('tr_why',g.why?g.why:'None');
+    set('m_p',f0(g.P));set('m_q',f0(g.Q));set('m_u',f2(g.u));set('m_f',f2(g.freq));
+    set('m_i',g.I>0?`${f0(g.I)} / ${f0(g.I*1.003)} / ${f0(g.I*0.998)}`:'0 / 0 / 0');
+    const s=Math.hypot(g.P,g.Q);set('m_pf',s>50?f2(g.P/s):'—');
+    set('m_w',f0(Math.max(...g.wind)));set('m_b',f0(g.brgD)+' / '+f0(g.brgND));
+    attr('m_pb','style',`width:${clamp(g.P/PN*100,0,100).toFixed(1)}%`);attr('m_pm','style',`left:${clamp(g.pmax/PN*100,0,100).toFixed(1)}%`);
+    set('m_cb',g.cb?'CB closed · on grid':'CB open');
+    attr('md_a','aria-pressed',String(g.mode==='auto'));attr('md_m','aria-pressed',String(g.mode==='manual'));
+    const ps=$('in_pset');if(ps){const dis=g.mode!=='manual';if(ps.disabled!==dis)ps.disabled=dis}
+    set('psetv',f0(g.pSet)+' kW');set('qsetv',f0(g.qSet)+' kVAr');
+    const es=$('b_es');
+  }else if(sub==='fuel'){
+    const run=g.fired||g.st==='crank';
+    set('fu_en','ENGINE '+g.name);set('fu_hdr',f2(S.gasHdr)+' bar');set('fu_fdp','dp '+f2(g.fdp));
+    set('fu_kgh',f0(g.flow)+' kg/h');set('fu_nm3',f0(g.flow/RHO)+' Nm³/h');set('fu_tot',f1(g.totKg/1000)+' t');
+    set('fu_peng',f2(g.gasEng)+' bar');set('fu_inj',f1(g.inj)+' ms');set('fu_pcv',f0(g.pcv)+' µs');set('fu_igt',g.fired?'16 °BTDC':'—');
+    set('fu_rpm',f0(g.rpm)+' rpm');set('fu_kw',f0(g.P)+' kW');set('fu_eff',g.flow>300?f1(g.P/(g.flow/3600*LHV*1000)*100)+' %':'—');
+    set('fu_mn','80.2');set('fu_lhv',LHV.toFixed(1)+' MJ/kg');set('fu_rho',RHO.toFixed(2)+' kg/Nm³');
+    const ph=g.st==='prep'?g.vps.ph:0;
+    set('fu_vph',['Idle','1 · Pressurize interspace','2 · Monitor pressure decay'][ph]);
+    set('fu_isp',f2(g.st==='prep'?g.vps.p:(run?g.gasEng+2.6:0))+' bar');set('fu_vres',g.vps.res);
+    attr('fu_vres','class','val'+(g.vps.res==='FAILED'?' st-alm':''));
+    set('fu_vbar',g.st==='prep'&&ph===2?`t = ${f0(g.stT-6)} s`:'');
+    tog('fu_s1','open',run||(g.st==='prep'&&ph===1));tog('fu_s2','open',run);tog('fu_reg','open',run);tog('fu_vent','open',!run&&!(g.st==='prep'));
+    tog('fu_l2','off',!(run||(g.st==='prep'&&g.vps.p>0.5)));tog('fu_l3','off',!run);tog('fu_lv','off',true);
+  }else if(sub==='lube'){
+    set('lu_en','ENGINE '+g.name);set('lu_p',f2(g.lo_p)+' bar');set('lu_t',f1(g.lo_t)+' °C');set('lu_cc',f1(g.ccp)+' mbar');
+    set('lu_rpm',f0(g.rpm)+' rpm');set('lu_lvl',f0(g.sump)+' mm');set('lu_tc',f1(g.lo_t-1.5)+' °C');
+    set('lu_tv',f0(clamp((g.lo_t-50)*5,0,100))+' %');set('lu_dp','dp '+f2(g.lo_dp));
+    attr('lu_dp','class','val'+(g.lo_dp>1?' st-alm':''));attr('lu_p','class','val'+(g.rpm>500&&g.lo_p<4?' st-alm':''));
+    const mp=g.rpm>300, pp=['stopped','prep','shd'].includes(g.st)||g.rpm<=300;
+    tog('lu_mp','on',mp);tog('lu_pp','on',pp);
+    ['lu_l1','lu_l2','lu_l3','lu_l4','lu_l5'].forEach(id=>tog(id,'off',!mp&&!pp));tog('lu_l6','off',!pp);tog('lu_l7','off',!pp);tog('lu_l1','off',!mp);tog('lu_l2','off',!mp);
+  }else if(sub==='cool'){
+    set('co_en','ENGINE '+g.name);
+    for(let k=0;k<5;k++){const fail=g.f.fan&&(k===2||k===3);attr('co_f'+k,'class','fan'+(fail?' fail':(g.fan>3?' on':'')))}
+    set('co_fs',f0(g.fan)+' %');set('co_cap',(g.f.fan?'60':'100')+' %');attr('co_cap','class','val'+(g.f.fan?' st-alm':''));
+    set('co_hto',f1(g.ht_out)+' °C');set('co_hti',f1(g.ht_in)+' °C');set('co_htp',f2(g.fired?3.4+0.5*g.l:1.2)+' bar');set('co_htv',f0(g.htv)+' %');
+    set('co_lto',f1(g.lt)+' °C');set('co_ltp',f2(g.fired?3.0+0.5*g.l:1.1)+' bar');set('co_ltv',f0(g.ltv)+' %');set('co_ca',f1(g.ca_t)+' °C');
+    set('co_pre',g.pre?'ON':'OFF');set('co_amb',f1(S.amb)+' °C');
+    attr('co_hto','class','val'+(g.fired&&g.ht_out>98?' st-alm':''));
+    tog('co_hp','on',g.rpm>300);tog('co_lp','on',g.rpm>300);
+    ['co_h1','co_h2','co_h3','co_h4','co_h5','co_l1','co_l2','co_l3','co_l4','co_l5'].forEach(id=>tog(id,'off',g.rpm<300));
+  }else if(sub==='exh'){
+    set('ex_en','ENGINE '+g.name);
+    set('ex_hpB',f0(g.tc[1])+' rpm');set('ex_lpB',f0(g.tc[0])+' rpm');set('ex_hpA',f0(g.tc[3])+' rpm');set('ex_lpA',f0(g.tc[2])+' rpm');
+    set('ex_tiB',f0(g.tInB)+' °C');set('ex_tiA',f0(g.tInA)+' °C');set('ex_toB',f0(g.tOutB)+' °C');set('ex_toA',f0(g.tOutA)+' °C');
+    set('ex_avB',f0(g.avgB)+' °C');set('ex_avA',f0(g.avgA)+' °C');set('ex_cap',f2(g.ca_p)+' bar');set('ex_cat',f1(g.ca_t)+' °C');
+    set('ex_rpm',f0(g.rpm)+' rpm');set('ex_kw',f0(g.P)+' kW');set('ex_nox',f0(g.nox)+' ppm');set('ex_o2',f1(g.o2)+' %');set('ex_avg',f0(g.exhAvg)+' °C');
+    set('ex_amb',f1(S.amb)+' °C');set('ex_rh',f0(S.rh)+' %');set('ex_baro',f0(S.baro)+' mbar');set('ex_air',f1(S.air)+' bar');
+    tog('ex_a','off',!g.fired);tog('ex_b','off',!g.fired);
+  }else if(sub==='cyl'){
+    const m=MET[S.metric], arr=g[S.metric], avg=g.exhAvg;
+    for(let i=0;i<16;i++){
+      const v=arr[i], pct=clamp(v/m.max*100,0,100);
+      const lv=m.lim.length?(v>=m.lim[1][0]?'a':v>=m.lim[0][0]?'w':''):'';
+      attr('br'+i,'style',`height:${pct.toFixed(1)}%`);attr('br'+i,'class',lv);
+      set('tv'+i,S.metric==='ign'?f1(v):f0(v));attr('tv'+i,'class',lv);
+      let w='';
+      if(S.metric==='exh'){const d=v-avg;w=(d>=0?'+':'')+f0(d);attr('tw'+i,'class',Math.abs(d)>60&&g.fired?'a':'')}
+      else if(S.metric==='pk'){w=g.fired&&!(g.f.misfire===i)?'OK':g.fired?'MISS':'—';attr('tw'+i,'class',w==='MISS'?'a':'')}
+      else if(S.metric==='kn'){w=g.fired?f1(g.ignT[i]):'—';attr('tw'+i,'class',g.fired&&g.ignT[i]<16?'w':'')}
+      else {w=g.f.misfire===i?'OPEN':g.fired?'OK':'—';attr('tw'+i,'class',w==='OPEN'?'a':'')}
+      set('tw'+i,w);
+    }
+  }
+}
+function rEvents(){
+  const key=S.evVer+'|'+S.evFilter;
+  if(S._evBuilt===key) return; S._evBuilt=key;
+  let L=S.ev;
+  if(S.evFilter==='active') L=L.filter(e=>e.act||!e.ack);
+  else if(S.evFilter!=='all') L=L.filter(e=>e.tag===S.evFilter);
+  const shown=L.slice(0,250);
+  $('evList').innerHTML=shown.length?shown.map(e=>{
+    const c=!e.ack?'e-un':(e.kind==='alm'||e.kind==='shd')&&e.act?'e-ak':e.kind==='evt'?'e-evt':'e-clr';
+    return `<div class="ev ${c}"><span class="tm">${clock(e.t,true)}</span><span class="tg">${e.tag}</span><span class="tx">${e.txt}</span>${!e.ack?`<button type="button" class="btn" data-ack="${e.id}">ACK</button>`:'<span></span>'}</div>`;
+  }).join(''):`<p class="hint" style="padding:10px 0">Нет записей для этого фильтра.</p>`;
+  $('evCnt').textContent=`${L.length} records`+(L.length>250?' · showing last 250':'');
+}
+function rInstr(){
+  const g=S.g[S.sel];
+  [['sov','SOV-2 not tight'],['filter','LO filter clogging'],['fan','Fans R3, R4'],['comm','Relay link']].forEach(([k])=>{
+    const b=$('ff_'+k);if(!b)return;const on=g.f[k];b.setAttribute('aria-pressed',String(on));const t=on?'Active · clear':'Inject';if(b.textContent!==t)b.textContent=t;
+  });
+  set('ambv',f1(S.amb)+' °C');
+}
+
+/* ======================= INPUT ======================= */
+function armOrRun(key,fn){
+  const now=performance.now();
+  if(S.arm===key&&now-S.armT<3000){S.arm=null;fn()}else{S.arm=key;S.armT=now}
+  render();
+}
+function onClick(e){
+  const t=e.target.closest('[data-cmd],[data-view],[data-open],[data-sel],[data-sub],[data-spd],[data-fd],[data-tie],[data-evf],[data-ack],[data-met],[data-fault],[data-arm],[data-chip]');
+  if(!t) return;
+  const d=t.dataset, g=d.g!==undefined?S.g[+d.g]:S.g[S.sel];
+  if(d.view){S.view=d.view;build();return}
+  if(d.chip!==undefined){S.sel=+d.chip;S.view='genset';build();return}
+  if(d.open!==undefined){S.sel=+d.open;S.view='genset';S.sub='control';build();return}
+  if(d.sel!==undefined){S.sel=+d.sel;build();return}
+  if(d.sub){S.sub=d.sub;build();return}
+  if(d.met){S.metric=d.met;build();return}
+  if(d.evf){S.evFilter=d.evf;build();return}
+  if(d.spd){S.speed=+d.spd;S.pause=false;render();return}
+  if(d.fd!==undefined){const k=+d.fd;S.fd[k]=!S.fd[k];addEvent('PLANT',`Feeder F${k+1} CB ${S.fd[k]?'closed':'opened'} by operator`,'evt');render();return}
+  if(d.tie){S.tie=!S.tie;addEvent('PLANT',`Bus tie CB ${S.tie?'closed':'opened'} by operator`,'evt');render();return}
+  if(d.ack){const ev=S.ev.find(x=>x.id===+d.ack);if(ev){ev.ack=true;S.evVer++}render();return}
+  if(d.fault){const k=d.fault;g.f[k]=!g.f[k];addEvent(g.name,`Instructor: fault "${k}" ${g.f[k]?'injected':'cleared'}`,'evt');if(k==='sov'&&!g.f.sov)g.vps.res='—';render();return}
+  if(d.arm){
+    if(d.arm==='plantes') armOrRun('plantes',()=>{S.g.forEach(x=>{if(x.st!=='stopped')trip(x,'Plant emergency stop')});addEvent('PLANT','Plant emergency stop by operator','evt')});
+    else if(d.arm==='resetsim') armOrRun('resetsim',()=>{initScenario();build()});
+    else if(d.arm==='es') armOrRun('es',()=>{const x=S.g[S.sel];if(x.st!=='stopped')trip(x,'Emergency stop by operator')});
+    return;
+  }
+  switch(d.cmd){
+    case 'start':cmdStart(g);break;
+    case 'stop':cmdStop(g);break;
+    case 'reset':cmdReset(g);break;
+    case 'auto':g.mode='auto';addEvent(g.name,'Load control: Auto (plant)','evt');break;
+    case 'manual':g.mode='manual';g.pSet=Math.round(Math.max(1000,g.P||g.pSet)/100)*100;const ps=$('in_pset');if(ps)ps.value=g.pSet;addEvent(g.name,'Load control: Manual','evt');break;
+    case 'flush':if(g.lo_dp>0.5||g.f.filter){g.lo_dp=0.35;g.f.filter=false;addEvent(g.name,'LO filter backflush done, clean element in service','evt')}else addEvent(g.name,'LO filter backflush: not required','evt');break;
+    case 'ackall':S.ev.forEach(x=>x.ack=true);S.evVer++;break;
+    case 'pause':S.pause=!S.pause;break;
+    case 'clearf':g.f={knock:-1,misfire:-1,sov:false,filter:false,fan:false,comm:false};addEvent(g.name,'Instructor: all faults cleared','evt');build();return;
+  }
+  render();
+}
+function onInput(e){
+  const t=e.target, g=S.g[S.sel];
+  if(t.id==='plantSet'){S.plantSet=+t.value;set('psv',S.plantSet+' MW')}
+  else if(t.id==='in_pset'){g.pSet=+t.value}
+  else if(t.id==='in_qset'){g.qSet=+t.value}
+  else if(t.id==='in_amb'){S.amb=+t.value}
+  render();
+}
+function onChange(e){
+  const t=e.target, g=S.g[S.sel];
+  if(t.id==='plantSet') addEvent('PLANT',`Plant set-point changed to ${S.plantSet} MW`,'evt');
+  if(t.id==='f_knock'||t.id==='f_mis'){
+    const v=+t.value, k=t.id==='f_knock'?'knock':'misfire';
+    g.f[k]=v;addEvent(g.name,`Instructor: ${k==='knock'?'knock':'ignition fault'} ${v<0?'cleared':'on cyl '+CYL[v]}`,'evt');
+  }
+}
+function boot(){
+  $('chips').innerHTML=S.g.map((g,i)=>`<button type="button" id="chip${i}" class="chip" data-chip="${i}" aria-label="Open ${g.name}"><i></i>${g.name}</button>`).join('');
+  initScenario();
+  document.addEventListener('click',onClick);
+  document.addEventListener('input',onInput);
+  document.addEventListener('change',onChange);
+  document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t instanceof SVGElement&&t.getAttribute('role')==='button'){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+  build();
+  let last=performance.now(), lastR=0;
+  function frame(now){
+    const real=Math.min(0.25,(now-last)/1000); last=now;
+    if(!S.pause){let sim=real*S.speed;while(sim>1e-6){const d=Math.min(0.5,sim);step(d);sim-=d}}
+    if(now-lastR>220){render();lastR=now}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+if(typeof document!=='undefined') boot();
+</script>
+
+</body>
+</html>
